@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kamraőr</title>
+<meta name="claude:search" content="Kamraőr is a Hungarian-language, mobile-first pantry and food storage inventory app. You record products by barcode or by hand, track batches with expiry dates and storage places, consume stock first-expiring-first, and get an automatic shopping list for permanent stock. It has a dashboard with red, yellow and green expiry colours, a deep plum header and a bottom tab bar, like a home inventory or stock-keeping app.">
+<meta name="theme-color" content="#4a2545">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kamraőr">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16111a);--ink:light-dark(#1d1420,#f3ecf4);--mut:light-dark(#6d5f70,#b4a6b7);
+--soft:light-dark(#f5eef4,#231a26);--line:light-dark(#e7dce6,#3a2e3d);--card:light-dark(#ffffff,#1d1621);
+--pri:#4a2545;--pri2:light-dark(#6b3a64,#d9a7cf);--acc:#ff7a1a;
+--red:light-dark(#c81e1e,#ff6b6b);--redbg:light-dark(#fde8e8,#3d1a1d);
+--yel:light-dark(#8a6100,#f5c84c);--yelbg:light-dark(#fff3cc,#3a3018);
+--grn:light-dark(#1c7a45,#5fd393);--grnbg:light-dark(#e2f5ea,#16301f);
+--gry:light-dark(#6d5f70,#b4a6b7);--grybg:light-dark(#efe9ef,#2a222d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);min-height:44px}
+textarea{min-height:120px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,label.btn:focus-within{outline:3px solid var(--acc);outline-offset:1px}
+label{display:block;font-size:14px;color:var(--mut);font-weight:500}
+label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
+header.top{background:var(--pri);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20}
+header.top h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em;flex:1;display:flex;align-items:center;gap:10px}
+header.top svg{flex:none}
+.sync{font-size:13px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.14);white-space:nowrap}
+main{max-width:860px;margin:0 auto;padding:0 16px}
+.view{display:none}.view.on{display:block}
+.hero{background:var(--pri);color:#fff;margin:0 -16px;padding:6px 16px 22px}
+.hero h2{margin:0 0 14px;font-size:clamp(26px,6vw,36px);line-height:1.08;font-weight:700}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:10px}
+.tile{background:rgba(255,255,255,.1);border:0;border-radius:16px;padding:12px 14px;text-align:left;color:#fff;cursor:pointer;min-height:44px}
+.tile b{display:block;font-size:30px;line-height:1.1;font-weight:700}
+.tile span{font-size:14px;opacity:.85}
+.tile.r b{color:#ff9a9a}.tile.y b{color:#ffd76a}.tile.a b{color:#ffb27a}
+h3{font-size:19px;margin:26px 0 10px;display:flex;align-items:center;gap:8px}
+h3 small{font-weight:400;color:var(--mut);font-size:14px}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:10px;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;min-height:56px}
+.row.tap{cursor:pointer}.row.tap:hover{border-color:var(--pri2)}
+.row .main{flex:1}
+.row .nm{font-weight:600;line-height:1.25;overflow-wrap:break-word;hyphens:auto}
+.row .sub{font-size:14px;color:var(--mut);line-height:1.3;overflow-wrap:anywhere}
+.row .qty{font-weight:700;white-space:nowrap;text-align:right}
+.edge{width:6px;align-self:stretch;border-radius:4px;flex:none;background:var(--grybg)}
+.edge.r{background:var(--red)}.edge.y{background:#e8b100}.edge.g{background:#2fae64}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap;background:var(--grybg);color:var(--gry)}
+.chip.r{background:var(--redbg);color:var(--red)}.chip.y{background:var(--yelbg);color:var(--yel)}.chip.g{background:var(--grnbg);color:var(--grn)}
+.chip.p{background:var(--soft);color:var(--pri2)}.chip.o{background:light-dark(#ffe9d9,#3b2616);color:light-dark(#a8460a,#ffad73)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;text-align:center;color:var(--ink)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:#2a1300}
+.btn.dan{color:var(--red);border-color:var(--redbg)}
+.btn.sm{min-height:38px;padding:4px 12px;font-size:14px;border-radius:10px}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn[disabled]{opacity:.5;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns.end{justify-content:flex-end}
+.btns>.grow{flex:1}
+.empty{background:var(--soft);border-radius:16px;padding:18px;color:var(--mut)}
+.welcome{background:var(--soft);border-radius:18px;padding:20px;margin-top:18px}
+.welcome h3{margin-top:0}
+.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+@media(max-width:520px){.filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.filters .wide{grid-column:1/-1}}
+.search{position:sticky;top:64px;z-index:5;background:var(--bg);padding:14px 0 10px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.grp{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--pri2)}
+.grp b{font-size:18px}.grp span{font-size:14px;color:var(--mut);text-align:right}
+.bar{height:6px;border-radius:4px;background:var(--grybg);overflow:hidden;margin-top:5px;max-width:200px}
+.bar i{display:block;height:100%;background:var(--pri2)}
+.bar i.r{background:var(--red)}.bar i.y{background:#e8b100}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav.tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:500;color:var(--mut);min-height:52px;cursor:pointer;position:relative}
+nav.tabs button.on{color:var(--pri2)}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs .plus span.c{width:52px;height:52px;margin-top:-20px;border-radius:50%;background:var(--acc);color:#2a1300;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+nav.tabs .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:0 6px;line-height:18px}
+.scrim{position:fixed;inset:0;background:rgba(20,8,20,.5);z-index:40;display:none}
+.scrim.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--bg);border-radius:22px 22px 0 0;max-height:92vh;overflow-y:auto;padding:8px 16px calc(24px + env(safe-area-inset-bottom));display:none;max-width:720px;margin:0 auto;overscroll-behavior:contain}
+.sheet.on{display:block}
+.sheet .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 10px}
+.sheet h2{font-size:22px;line-height:1.15;margin:0 0 4px;overflow-wrap:anywhere}
+.sheet .hd{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+.sheet .hd>div{flex:1}
+.x{border:0;background:var(--soft);width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:22px;line-height:1;flex:none}
+.form{display:grid;gap:12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;background:var(--soft);padding:4px;border-radius:14px}
+.seg button{border:0;border-radius:10px;min-height:42px;background:none;font-weight:600;cursor:pointer;color:var(--mut)}
+.seg button.on{background:var(--card);color:var(--pri2);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.hint{font-size:14px;color:var(--mut);margin:2px 0 0}
+.stepper{display:flex;gap:6px;align-items:stretch}
+.stepper input{text-align:center;font-weight:700}
+.stepper .btn{min-width:48px;font-size:22px;padding:0}
+.card{background:var(--soft);border-radius:16px;padding:14px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:60;font-weight:500;max-width:calc(100vw - 32px);display:none;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast.on{display:flex;gap:12px;align-items:center}
+.toast button{background:none;border:0;color:var(--acc);font-weight:700;cursor:pointer;min-height:36px}
+.logrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;align-items:baseline}
+.logrow time{color:var(--mut);font-size:13px;white-space:nowrap}
+.pos{color:var(--grn);font-weight:700}.neg{color:var(--red);font-weight:700}
+.video{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;object-fit:cover}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.mt{margin-top:14px}
+.inline-check{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;min-height:44px}
+.inline-check input{width:22px;height:22px;min-height:0}
+.expcard{background:light-dark(#fff4ea,#2e2016);border:2px solid var(--acc);border-radius:16px;padding:14px}
+.expcard.bad{border-color:var(--red);background:var(--redbg)}
+.explbl{font-size:17px!important;font-weight:700!important;color:var(--ink)!important;display:flex!important;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+#bExp{font-size:20px;font-weight:600;min-height:54px}
+.stepper .unit{align-self:center;font-weight:600;padding:0 4px;white-space:nowrap}
+.src{font-size:15px}.src b{display:block;font-size:17px}
+a{color:var(--pri2)}
+@media(prefers-reduced-motion:no-preference){.sheet.on{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="4" width="18" height="5" rx="2" fill="#ff7a1a"/><path d="M8 10h16v15a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4z" fill="#fff" opacity=".95"/><path d="M11 18h10M11 22h7" stroke="#4a2545" stroke-width="2.2" stroke-linecap="round"/></svg>Kamraőr</h1>
+  <span class="sync" id="sync">Helyi tárolás</span>
+</header>
+
+<main>
+  <section class="view on" id="v-fooldal"></section>
+  <section class="view" id="v-keszlet">
+    <div class="search">
+      <input id="q" type="search" placeholder="Keresés név, márka vagy vonalkód szerint" autocomplete="off">
+      <div class="filters">
+        <select id="fCat" aria-label="Kategória"></select>
+        <select id="fSt" aria-label="Állapot">
+          <option value="">Minden állapot</option>
+          <option value="red">Sürgős / lejárt</option>
+          <option value="yellow">Közelgő lejárat</option>
+          <option value="fogyoban">Fogyóban</option>
+          <option value="nincs">Elfogyott / hiányzik</option>
+          <option value="allando">Állandó készlet</option>
+          <option value="alkalmi">Alkalmi készlet</option>
+        </select>
+        <select id="fLoc" class="wide" aria-label="Tárolási hely"></select>
+      </div>
+      <label class="inline-check"><input type="checkbox" id="fEmpty"> Üres alkalmi terméktípusok mutatása</label>
+    </div>
+    <div id="stockList"></div>
+  </section>
+  <section class="view" id="v-bevasarlas"></section>
+  <section class="view" id="v-tobb"></section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="fooldal" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Főoldal</button>
+  <button data-tab="keszlet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h2M7 17h2"/></svg>Készlet</button>
+  <button data-tab="add" class="plus" aria-label="Új tétel felvétele"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>Felvétel</button>
+  <button data-tab="bevasarlas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h2l2 11h10l2-8H7"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>Bevásárlás<span class="badge" id="shopBadge" hidden></span></button>
+  <button data-tab="tobb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Továbbiak</button>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="photoIn" accept="image/*" capture="environment" class="sr" tabindex="-1">
+<input type="file" id="restoreIn" accept="application/json,.json" class="sr" tabindex="-1">
+
+<script>
+{
+/* ================= Alapok ================= */
+const $=s=>document.querySelector(s);
+const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const r2=n=>Math.round((+n||0)*1000)/1000;
+const num=n=>(+n||0).toLocaleString('hu-HU',{maximumFractionDigits:2});
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const daysTo=s=>{if(!s)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((parseD(s)-t)/864e5)};
+const fmtD=s=>s?parseD(s).toLocaleDateString('hu-HU',{year:'numeric',month:'short',day:'numeric'}):'';
+const fmtTs=t=>{const d=new Date(t);return d.toLocaleDateString('hu-HU',{month:'short',day:'numeric'})+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+
+const UNITS=['db','kg','g','l','ml','csomag','doboz','üveg','zacskó','tekercs'];
+const defCats=()=>[
+ {n:'Szárazáru',s:['Liszt','Cukor','Rizs','Tészta','Hüvelyesek','Gabonafélék, pehely','Só és fűszerek','Kávé, tea','Egyéb szárazáru']},
+ {n:'Konzervek és befőttek',s:['Zöldségkonzerv','Húskonzerv','Halkonzerv','Paradicsom, szósz','Befőtt, lekvár','Savanyúság','Egyéb konzerv']},
+ {n:'Hűtött és fagyasztott',s:['Tejtermék','Hús, felvágott','Fagyasztott zöldség','Fagyasztott hús','Kész étel','Egyéb hűtött']},
+ {n:'Folyadékok és italok',s:['Víz','Tartós tej','Gyümölcslé, üdítő','Étolaj','Ecet','Egyéb ital']},
+ {n:'Higiéniai és háztartási',s:['Tisztálkodás','Tisztítószer','Papíráru','Egyéb háztartási']},
+ {n:'Egyéb készletek',s:['Egyéb']}];
+const defSettings=()=>({red:7,yellow:30,locs:['Polc 1','Polc 2','Polc 3','Rekesz','Hűtő','Fagyasztó'],cats:defCats()});
+
+const COLS=['types','batches','shop','log'];
+const S={types:{},batches:{},shop:{},log:{},settings:defSettings()};
+const LS='kamraor.v1';
+let db=null,saveT;
+
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(!d)return;for(const k of COLS)S[k]=d[k]||{};if(d.settings)S.settings=Object.assign(defSettings(),d.settings)}catch(e){}}
+function saveLocal(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}},120)}
+const chains={};
+function remote(op,path,data){
+  if(!db)return;
+  const body=data?JSON.parse(JSON.stringify(data)):null;
+  chains[path]=(chains[path]||Promise.resolve()).then(()=>op==='set'?db.doc(path).set(body):db.doc(path).delete()).catch(e=>{console.warn('db',e);setSync('err')});
+}
+function put(col,o){S[col][o.id]=o;saveLocal();remote('set',col+'/'+o.id,o)}
+function del(col,id){delete S[col][id];saveLocal();remote('del',col+'/'+id)}
+function saveSettings(){saveLocal();remote('set','meta/settings',S.settings)}
+function setSync(m){const el=$('#sync');el.textContent={local:'Helyi tárolás',sync:'Szinkronizálás…',ok:'Mentve a fiókodba',err:'Szinkron hiba – helyben mentve'}[m]||m}
+
+/* ================= Tartomány ================= */
+const T=id=>S.types[id];
+const typesArr=()=>Object.values(S.types).sort((a,b)=>a.name.localeCompare(b.name,'hu'));
+const batchesOf=tid=>Object.values(S.batches).filter(b=>b.typeId===tid).sort((a,b)=>(a.exp||'9999')<(b.exp||'9999')?-1:(a.exp||'9999')>(b.exp||'9999')?1:(a.added||'')<(b.added||'')?-1:1);
+const total=tid=>r2(Object.values(S.batches).reduce((s,b)=>b.typeId===tid?s+(+b.qty||0):s,0));
+function expClass(exp){const d=daysTo(exp);if(d===null)return'n';if(d<=S.settings.red)return'r';if(d<=S.settings.yellow)return'y';return'g'}
+function expLabel(exp){const d=daysTo(exp);if(d===null)return'nincs lejárat';if(d<0)return`lejárt ${-d} napja`;if(d===0)return'ma lejár';if(d===1)return'holnap lejár';if(d<60)return`${d} nap`;return fmtD(exp)}
+function expChip(exp){const c=expClass(exp);return`<span class="chip ${c==='n'?'':c}">${h(expLabel(exp))}</span>`}
+const openShopFor=tid=>Object.values(S.shop).find(s=>s.typeId===tid);
+function tStatus(t){const tot=total(t.id);if(t.kind!=='allando')return tot>0?'ok':'ures';if(tot<=0)return t.ever?'elfogyott':'hianyzik';if(+t.min>0&&tot<+t.min)return'fogyoban';return'ok'}
+const ST={fogyoban:['Fogyóban','y'],elfogyott:['Elfogyott','r'],hianyzik:['Hiányzik','o'],beszerzes:['Beszerzés alatt','p'],ok:['Rendben','g'],ures:['Nincs készleten','']};
+const stChip=s=>`<span class="chip ${ST[s][1]}">${ST[s][0]}</span>`;
+function worstExp(tid){const b=batchesOf(tid).find(b=>b.exp);return b?b.exp:''}
+function wantQty(t){const tot=total(t.id);const goal=+t.target||+t.min||1;return Math.max(r2(goal-tot),+t.min>0?0:1)||(+t.min||1)}
+function needs(){return typesArr().filter(t=>t.kind==='allando'&&['fogyoban','elfogyott','hianyzik'].includes(tStatus(t))&&!openShopFor(t.id))}
+function findByCode(c){c=String(c).trim();if(!c)return null;for(const t of Object.values(S.types))for(const x of t.codes||[])if(x.c===c)return{t,brand:x.b||''};return null}
+
+function log(o){const e=Object.assign({id:uid(),t:Date.now()},o);put('log',e);
+  const all=Object.values(S.log);if(all.length>3000){all.sort((a,b)=>a.t-b.t).slice(0,all.length-2800).forEach(x=>del('log',x.id))}}
+function addBatch({typeId,qty,exp,loc,brand,code,note}){
+  const t=T(typeId);qty=r2(qty);if(!t||qty<=0)return;
+  const same=Object.values(S.batches).find(b=>b.typeId===typeId&&(b.exp||'')===(exp||'')&&(b.loc||'')===(loc||'')&&(b.brand||'')===(brand||''));
+  if(same){same.qty=r2(same.qty+qty);put('batches',same)}
+  else put('batches',{id:uid(),typeId,qty,exp:exp||'',loc:loc||'',brand:brand||'',added:today()});
+  if(code){const codes=t.codes||(t.codes=[]);if(!codes.some(x=>x.c===code))codes.push({c:code,b:brand||''})}
+  if(!t.ever)t.ever=true;put('types',t);
+  log({typeId,name:t.name,delta:qty,kind:'be',note:note||(brand?brand:'')});
+}
+function consume(tid,qty,note){
+  const t=T(tid);let left=r2(qty);const want=left;
+  for(const b of batchesOf(tid)){if(left<=0)break;const take=Math.min(b.qty,left);b.qty=r2(b.qty-take);left=r2(left-take);if(b.qty<=0)del('batches',b.id);else put('batches',b)}
+  const done=r2(want-left);if(done>0)log({typeId:tid,name:t.name,delta:-done,kind:'ki',note:note||'felhasználás (FEFO)'});
+  return done;
+}
+function takeBatch(bid,kind){const b=S.batches[bid];if(!b)return;const t=T(b.typeId);del('batches',bid);log({typeId:b.typeId,name:t?t.name:'?',delta:-b.qty,kind,note:kind==='selejt'?'selejtezve'+(b.exp?' (lejárat: '+b.exp+')':''):'teljes tétel kivéve'})}
+
+/* ================= Megjelenítés ================= */
+let tab='fooldal';
+function render(){renderHome();renderStock();renderShop();renderMore();
+  const n=Object.keys(S.shop).length+needs().length;const bd=$('#shopBadge');bd.hidden=!n;bd.textContent=n;
+  if(sheetRefresh)sheetRefresh();}
+function go(t){if(t==='add'){openAdd();return}tab=t;document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t));document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));window.scrollTo(0,0);if(location.hash!=='#'+t)history.replaceState(null,'','#'+t)}
+
+function batchRow(b,withAct=true){const t=T(b.typeId);if(!t)return'';const c=expClass(b.exp);
+  return`<div class="row tap" data-act="type" data-id="${h(t.id)}"><span class="edge ${c==='n'?'':c}"></span><div class="main"><div class="nm">${h(t.name)}</div><div class="sub">${h([b.brand,b.loc].filter(Boolean).join(' · '))}</div></div><div class="qty">${num(b.qty)} ${h(t.unit)}<div>${expChip(b.exp)}</div></div>${withAct?`<button class="btn sm" data-act="use1" data-id="${h(b.id)}" aria-label="Egy egység felhasználása">−1</button>`:''}</div>`}
+function typeRow(t){const tot=total(t.id);const st=tStatus(t);const sh=openShopFor(t.id);const we=worstExp(t.id);const c=we?expClass(we):'n';
+  const pct=+t.min>0?Math.min(100,tot/(+t.target||+t.min)*100):0;
+  return`<div class="row tap" data-act="type" data-id="${h(t.id)}"><span class="edge ${tot>0&&c!=='n'?c:''}"></span><div class="main"><div class="nm">${h(t.name)}</div><div class="sub">${h(t.sub||t.cat)}${t.kind==='allando'?' · állandó, min. '+num(t.min)+' '+h(t.unit):''}</div>${t.kind==='allando'&&+t.min>0?`<div class="bar"><i class="${st==='fogyoban'?'y':st!=='ok'?'r':''}" style="width:${pct}%"></i></div>`:''}</div><div class="qty">${num(tot)} ${h(t.unit)}<div>${sh?stChip('beszerzes'):st!=='ok'?stChip(st):we?expChip(we):''}</div></div></div>`}
+
+function renderHome(){
+  const el=$('#v-fooldal');const types=typesArr();const bs=Object.values(S.batches);
+  const reds=bs.filter(b=>expClass(b.exp)==='r').sort((a,b)=>a.exp<b.exp?-1:1);
+  const yels=bs.filter(b=>expClass(b.exp)==='y').sort((a,b)=>a.exp<b.exp?-1:1);
+  const low=types.filter(t=>t.kind==='allando'&&tStatus(t)!=='ok');
+  const shopN=Object.keys(S.shop).length,needN=needs().length;
+  const active=types.filter(t=>total(t.id)>0).length;
+  const s=S.settings;
+  let html=`<div class="hero"><h2>${!types.length?'Üres még a kamra':reds.length?`${reds.length} tétel sürgős felhasználásra vár`:low.length?`${low.length} állandó termék pótlásra szorul`:'Minden rendben a kamrában'}</h2>
+  <div class="tiles">
+   <button class="tile" data-act="tab" data-t="keszlet"><b>${active}</b><span>terméktípus készleten (${bs.length} tétel)</span></button>
+   <button class="tile r" data-act="filter" data-st="red"><b>${reds.length}</b><span>sürgős (≤ ${s.red} nap)</span></button>
+   <button class="tile y" data-act="filter" data-st="yellow"><b>${yels.length}</b><span>hamarosan lejár (≤ ${s.yellow} nap)</span></button>
+   <button class="tile a" data-act="tab" data-t="bevasarlas"><b>${low.length}</b><span>fogyóban / elfogyott</span></button>
+   <button class="tile" data-act="tab" data-t="bevasarlas"><b>${shopN+needN}</b><span>beszerzésre vár</span></button>
+  </div></div>`;
+  if(!types.length){html+=`<div class="welcome"><h3>Kezdjük el!</h3><p>Vegyél fel termékeket vonalkóddal vagy kézzel. Ha egy otthoni vagy közösségi raktárat indítasz, érdemes először betölteni az alap állandó készletet: ez csak a terméktípusokat és a minimum mennyiségeket hozza létre, mennyiséget nem.</p><div class="btns"><button class="btn pri" data-act="add">Első termék felvétele</button><button class="btn" data-act="starter">Alap állandó készlet betöltése</button></div></div>`}
+  if(!db&&bs.length){const lb=S.settings.lastBackup;const ago=lb?Math.floor((Date.now()-lb)/864e5):null;if(ago===null||ago>=7)html+=`<div class="welcome" style="background:var(--yelbg)"><b>${ago===null?'Még nem készült biztonsági mentés.':`Az utolsó mentés ${ago} napja készült.`}</b> Az adatok csak ezen a telefonon vannak, ezért mentsd el őket rendszeresen.<div class="btns mt"><button class="btn pri" data-act="export">Mentés most</button></div></div>`}
+  html+=`<h3>Sürgősen felhasználandó <small>${reds.length}</small></h3>`+(reds.length?`<div class="list">${reds.slice(0,30).map(b=>batchRow(b)).join('')}</div>`:`<div class="empty">Nincs ${s.red} napon belül lejáró tétel.</div>`);
+  html+=`<h3>Hamarosan lejár <small>${yels.length}</small></h3>`+(yels.length?`<div class="list">${yels.slice(0,30).map(b=>batchRow(b)).join('')}</div>`:`<div class="empty">Nincs ${s.yellow} napon belül lejáró tétel.</div>`);
+  html+=`<h3>Fogyóban és elfogyott állandó termékek <small>${low.length}</small></h3>`+(low.length?`<div class="list">${low.map(typeRow).join('')}</div>`:`<div class="empty">Minden állandó termékből van elég.</div>`);
+  if(shopN+needN)html+=`<div class="btns mt"><button class="btn pri" data-act="tab" data-t="bevasarlas">Beszerzési lista megnyitása (${shopN+needN})</button></div>`;
+  el.innerHTML=html;
+}
+
+function fillSelects(){
+  const fc=$('#fCat'),fl=$('#fLoc');const cv=fc.value,lv=fl.value;
+  fc.innerHTML=`<option value="">Minden kategória</option>`+S.settings.cats.map(c=>`<optgroup label="${h(c.n)}"><option value="c:${h(c.n)}">${h(c.n)} (mind)</option>${c.s.map(x=>`<option value="s:${h(c.n)}|${h(x)}">${h(x)}</option>`).join('')}</optgroup>`).join('');
+  const locs=new Set(S.settings.locs);Object.values(S.batches).forEach(b=>b.loc&&locs.add(b.loc));
+  fl.innerHTML=`<option value="">Minden tárolási hely</option>`+[...locs].map(l=>`<option>${h(l)}</option>`).join('');
+  fc.value=cv;fl.value=lv;
+}
+function renderStock(){
+  fillSelects();
+  const q=norm($('#q').value),fc=$('#fCat').value,fs=$('#fSt').value,fl=$('#fLoc').value,showEmpty=$('#fEmpty').checked;
+  let ts=typesArr().filter(t=>{
+    const bs=batchesOf(t.id);const tot=total(t.id);
+    if(q){const hay=norm([t.name,t.sub,t.cat,...(t.codes||[]).flatMap(x=>[x.c,x.b]),...bs.map(b=>b.brand)].join(' '));if(!q.split(/\s+/).every(w=>hay.includes(w)))return false}
+    else if(t.kind!=='allando'&&tot<=0&&!showEmpty)return false;
+    if(fc){if(fc.startsWith('c:')&&t.cat!==fc.slice(2))return false;if(fc.startsWith('s:')&&(t.cat+'|'+t.sub)!==fc.slice(2))return false}
+    if(fl&&!bs.some(b=>b.loc===fl))return false;
+    if(fs==='red'&&!bs.some(b=>expClass(b.exp)==='r'))return false;
+    if(fs==='yellow'&&!bs.some(b=>expClass(b.exp)==='y'))return false;
+    if(fs==='fogyoban'&&tStatus(t)!=='fogyoban')return false;
+    if(fs==='nincs'&&!['elfogyott','hianyzik'].includes(tStatus(t)))return false;
+    if(fs==='allando'&&t.kind!=='allando')return false;
+    if(fs==='alkalmi'&&t.kind==='allando')return false;
+    return true});
+  const el=$('#stockList');
+  if(!Object.keys(S.types).length){el.innerHTML=`<div class="empty mt">Még nincs terméktípus. Nyomd meg a lenti narancssárga gombot az első termék felvételéhez.</div>`;return}
+  if(!ts.length){el.innerHTML=`<div class="empty mt">Nincs a szűrésnek megfelelő termék.</div>`;return}
+  const order=S.settings.cats.map(c=>c.n);const groups={};ts.forEach(t=>(groups[t.cat]||(groups[t.cat]=[])).push(t));
+  const keys=Object.keys(groups).sort((a,b)=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99));
+  el.innerHTML=keys.map(k=>{const g=groups[k];const nb=g.reduce((s,t)=>s+batchesOf(t.id).length,0);
+    return`<div class="grp"><b>${h(k)}</b><span>${g.length} típus · ${nb} tétel</span></div><div class="list">${g.map(typeRow).join('')}</div>`}).join('');
+}
+
+function renderShop(){
+  const el=$('#v-bevasarlas');const items=Object.values(S.shop).sort((a,b)=>(a.added||0)-(b.added||0));const nd=needs();
+  const grp=s=>nd.filter(t=>tStatus(t)===s);
+  const needRow=t=>{const st=tStatus(t);return`<div class="row"><span class="edge ${ST[st][1]==='o'?'r':ST[st][1]}"></span><div class="main"><div class="nm">${h(t.name)}</div><div class="sub">van ${num(total(t.id))} · min. ${num(t.min)}${+t.target?' · kívánt '+num(t.target):''} ${h(t.unit)}</div></div><div class="qty">+${num(wantQty(t))} ${h(t.unit)}<div>${stChip(st)}</div></div><button class="btn sm pri" data-act="toList" data-id="${h(t.id)}">Listára</button></div>`};
+  let html=`<h3 style="margin-top:18px">Beszerzés alatt <small>${items.length}</small></h3>`;
+  html+=items.length?`<div class="list">${items.map(it=>{const t=it.typeId&&T(it.typeId);const unit=t?t.unit:(it.unit||'');
+    return`<div class="row"><span class="edge" style="background:var(--pri2)"></span><div class="main tap" data-act="${t?'type':'editShop'}" data-id="${h(t?t.id:it.id)}" style="cursor:pointer"><div class="nm">${h(t?t.name:it.name)}</div><div class="sub">${t?'van '+num(total(t.id))+' '+h(unit):'új termék, még nincs nyilvántartva'}</div></div><button class="btn sm ghost" data-act="editShop" data-id="${h(it.id)}">${num(it.qty)} ${h(unit)}</button><button class="btn sm acc" data-act="restock" data-id="${h(it.id)}">Beszerezve</button></div>`}).join('')}</div>`
+    :`<div class="empty">A lista üres. Tegyél fel javasolt tételeket, vagy írj be egyet lent.</div>`;
+  html+=`<form class="card mt" id="shopAdd"><label>Új tétel a listára<div class="two" style="margin-top:4px;grid-template-columns:minmax(0,1fr) 90px"><input id="saName" list="typeNames" placeholder="pl. Kristálycukor" required><input id="saQty" type="number" inputmode="decimal" min="0" step="any" value="1" aria-label="Mennyiség"></div></label><datalist id="typeNames">${typesArr().map(t=>`<option value="${h(t.name)}">`).join('')}</datalist><div class="btns" style="margin-top:8px"><button class="btn pri grow">Hozzáadás</button>${items.length?`<button type="button" class="btn" data-act="copyList">Lista másolása</button>`:''}</div></form>`;
+  html+=`<h3>Javasolt az állandó készlet alapján <small>${nd.length}</small></h3>`;
+  if(!nd.length)html+=`<div class="empty">${typesArr().some(t=>t.kind==='allando')?'Minden állandó termék rendben van vagy már a listán szerepel.':'Még nincs állandó készletű termék. Egy terméktípus szerkesztésénél állíthatod be az állandó készletet és a minimumot.'}</div>`;
+  else{html+=`<div class="btns" style="margin-bottom:10px"><button class="btn" data-act="allToList">Mind a listára (${nd.length})</button></div>`;
+    for(const s of['elfogyott','hianyzik','fogyoban']){const g=grp(s);if(g.length)html+=`<div class="grp"><b>${ST[s][0]}</b><span>${g.length}</span></div><div class="list">${g.map(needRow).join('')}</div>`}}
+  html+=`<p class="hint mt">Fogyóban: van még, de a minimum alatt. Elfogyott: korábban volt, most nincs. Hiányzik: állandó készlet, de még soha nem volt nyilvántartva. A javasolt mennyiség a kívánt (vagy minimum) mennyiségig tölt fel.</p>`;
+  el.innerHTML=html;
+}
+
+let moreView='menu';
+function renderMore(){
+  const el=$('#v-tobb');const s=S.settings;
+  if(moreView==='log'){const ls=Object.values(S.log).sort((a,b)=>b.t-a.t).slice(0,300);
+    el.innerHTML=`<div class="btns" style="margin-top:14px"><button class="btn" data-act="more" data-v="menu">‹ Vissza</button></div><h3>Készletnapló <small>utolsó ${ls.length} bejegyzés</small></h3>`+(ls.length?ls.map(logRow).join(''):`<div class="empty">Még nincs bejegyzés.</div>`);return}
+  if(moreView==='settings'){
+    el.innerHTML=`<div class="btns" style="margin-top:14px"><button class="btn" data-act="more" data-v="menu">‹ Vissza</button></div>
+    <h3>Lejárati figyelmeztetések</h3><div class="card form"><div class="two"><label>Piros (sürgős), napon belül<input id="sRed" type="number" min="0" inputmode="numeric" value="${s.red}"></label><label>Sárga (közelgő), napon belül<input id="sYel" type="number" min="0" inputmode="numeric" value="${s.yellow}"></label></div><p class="hint">Zöld minden, ami a sárga határnál később jár le.</p></div>
+    <h3>Tárolási helyek</h3><div class="card form"><label>Soronként egy hely<textarea id="sLocs">${h(s.locs.join('\n'))}</textarea></label></div>
+    <h3>Kategóriák és alkategóriák</h3><div class="card form"><label>Soronként egy kategória: „Kategória: alkategória, alkategória”<textarea id="sCats" style="min-height:220px">${h(s.cats.map(c=>c.n+': '+c.s.join(', ')).join('\n'))}</textarea></label><p class="hint">Ha átnevezel egy kategóriát, a már felvett terméktípusok a régi néven maradnak, amíg át nem állítod őket.</p></div>
+    <div class="btns end mt"><button class="btn pri" data-act="saveSettings">Beállítások mentése</button></div>`;return}
+  if(moreView==='backup'){
+    el.innerHTML=`<div class="btns" style="margin-top:14px"><button class="btn" data-act="more" data-v="menu">‹ Vissza</button></div>
+    <h3>Biztonsági mentés</h3><div class="card"><p style="margin-top:0">A teljes adatbázis (terméktípusok, tételek, beszerzési lista, napló, beállítások) egyetlen JSON fájlba kerül.</p><div class="btns"><button class="btn pri" data-act="export">Mentés letöltése</button><button class="btn" data-act="copyBackup">Mentés másolása vágólapra</button></div><div id="bkOut"></div></div>
+    <h3>Visszaállítás</h3><div class="card"><p style="margin-top:0">A visszaállítás <b>lecseréli</b> a jelenlegi adatokat a mentés tartalmára.</p><div class="btns"><button class="btn" data-act="pickRestore">Mentésfájl kiválasztása</button></div><label class="mt">…vagy illeszd be a mentés szövegét<textarea id="rsTxt" placeholder='{"app":"kamraor", …}'></textarea></label><div class="btns end" style="margin-top:8px"><button class="btn" data-act="restoreTxt">Beillesztett mentés visszaállítása</button></div></div>
+    <h3>Adatok törlése</h3><div class="card"><button class="btn dan" data-act="wipe">Minden adat törlése</button></div>`;return}
+  const nT=Object.keys(S.types).length,nB=Object.keys(S.batches).length;
+  el.innerHTML=`<h3 style="margin-top:18px">Továbbiak</h3><div class="list">
+   <div class="row tap" data-act="more" data-v="log"><div class="main"><div class="nm">Készletnapló</div><div class="sub">Minden be- és kivételezés időrendben</div></div><span>›</span></div>
+   <div class="row tap" data-act="more" data-v="settings"><div class="main"><div class="nm">Beállítások</div><div class="sub">Lejárati határok (most ${s.red} / ${s.yellow} nap), tárolási helyek, kategóriák</div></div><span>›</span></div>
+   <div class="row tap" data-act="more" data-v="backup"><div class="main"><div class="nm">Mentés és visszaállítás</div><div class="sub">JSON biztonsági mentés · ${s.lastBackup?'utolsó: '+fmtTs(s.lastBackup):'még nem készült'}</div></div><span>›</span></div>
+   <div class="row tap" data-act="starter"><div class="main"><div class="nm">Alap állandó készlet betöltése</div><div class="sub">Gyakori alapanyagok terméktípusként, minimummal (a meglévőket nem duplikálja)</div></div><span>›</span></div>
+  </div>
+  <h3>Kategóriánkénti összesítés</h3><div class="list">${S.settings.cats.map(c=>{const ts=typesArr().filter(t=>t.cat===c.n);const act=ts.filter(t=>total(t.id)>0).length;const nb=Object.values(S.batches).filter(b=>T(b.typeId)?.cat===c.n).length;return`<div class="row tap" data-act="catFilter" data-c="${h(c.n)}"><div class="main"><div class="nm">${h(c.n)}</div><div class="sub">${ts.length} típus, ebből ${act} készleten · ${nb} tétel</div></div><span>›</span></div>`}).join('')}</div>
+  <p class="hint mt">${nT} terméktípus, ${nB} tétel. ${db?'Az adatok a Claude-fiókodhoz kötve, eszközök között szinkronizálva tárolódnak, és ezen a készüléken is.':'Az adatok ezen a készüléken, a böngészőben tárolódnak. Készíts rendszeresen biztonsági mentést.'}</p>`;
+}
+const KIND={be:'Bevételezés',ki:'Felhasználás',kivet:'Tétel kivéve',selejt:'Selejtezés',korr:'Korrekció'};
+function logRow(e){return`<div class="logrow"><time>${fmtTs(e.t)}</time><div><b>${h(e.name)}</b> <span class="sub" style="color:var(--mut)">${h(KIND[e.kind]||e.kind)}${e.note?' · '+h(e.note):''}</span></div><span class="${e.delta>0?'pos':'neg'}">${e.delta>0?'+':''}${num(e.delta)} ${h(T(e.typeId)?.unit||'')}</span></div>`}
+
+/* ================= Lap (sheet) ================= */
+let sheetRefresh=null;
+function openSheet(html,refresh){$('#sheet').innerHTML=`<div class="grab"></div>`+html;$('#sheet').classList.add('on');$('#scrim').classList.add('on');$('#sheet').scrollTop=0;sheetRefresh=refresh||null;document.body.style.overflow='hidden'}
+function closeSheet(){$('#sheet').classList.remove('on');$('#scrim').classList.remove('on');$('#sheet').innerHTML='';sheetRefresh=null;stopCam();document.body.style.overflow=''}
+const hd=(title,sub)=>`<div class="hd"><div><h2>${title}</h2>${sub?`<div class="hint">${sub}</div>`:''}</div><button class="x" data-act="close" aria-label="Bezárás">×</button></div>`;
+
+let toastT;
+function toast(msg,undo){const el=$('#toast');el.innerHTML=`<span>${h(msg)}</span>${undo?'<button data-act="undo">Visszavonás</button>':''}`;el.classList.add('on');undoFn=undo||null;clearTimeout(toastT);toastT=setTimeout(()=>{el.classList.remove('on');undoFn=null},undo?6000:2800)}
+let undoFn=null;
+function snapshot(){return JSON.parse(JSON.stringify({types:S.types,batches:S.batches,shop:S.shop,log:S.log}))}
+function restoreSnap(sn){for(const c of COLS){for(const id of Object.keys(S[c]))if(!sn[c][id])del(c,id);for(const o of Object.values(sn[c]))if(JSON.stringify(S[c][o.id])!==JSON.stringify(o))put(c,o)}render()}
+function ask(text,okLabel,fn,danger=true){openSheet(hd('Megerősítés')+`<p>${text}</p><div class="btns end"><button class="btn" data-act="close">Mégse</button><button class="btn ${danger?'dan':'pri'}" id="askOk">${h(okLabel)}</button></div>`);$('#askOk').onclick=()=>{closeSheet();fn()}}
+
+/* ---------- Terméktípus lap ---------- */
+function openType(tid){
+  const draw=()=>{const t=T(tid);if(!t){closeSheet();return}
+    const bs=batchesOf(tid),tot=total(tid),st=tStatus(t),sh=openShopFor(tid);
+    const logs=Object.values(S.log).filter(e=>e.typeId===tid).sort((a,b)=>b.t-a.t).slice(0,8);
+    const cur=$('#useQty')?.value;
+    return hd(h(t.name),h(t.cat+(t.sub?' › '+t.sub:'')))+`
+    <div class="btns" style="margin-bottom:12px"><span class="chip p">${t.kind==='allando'?'Állandó készlet':'Alkalmi készlet'}</span>${sh?stChip('beszerzes'):''}${st!=='ok'&&st!=='ures'?stChip(st):''}</div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><div><span style="font-size:32px;font-weight:700">${num(tot)}</span> ${h(t.unit)}</div><div class="hint">${t.kind==='allando'?`minimum ${num(t.min)}${+t.target?', kívánt '+num(t.target):''} ${h(t.unit)}`:''}</div></div>
+    ${tot>0?`<div class="stepper mt"><button class="btn" data-act="step" data-d="-1" aria-label="Kevesebb">−</button><input id="useQty" type="number" inputmode="decimal" min="0" step="any" value="${h(cur||1)}" aria-label="Felhasználandó mennyiség"><button class="btn" data-act="step" data-d="1" aria-label="Több">+</button></div><button class="btn pri mt" style="width:100%" data-act="useN" data-id="${h(tid)}">Felhasználás (a leghamarabb lejáróból)</button>`:'<p class="hint" style="margin-bottom:0">Jelenleg nincs készleten.</p>'}</div>
+    <h3>Tételek <small>${bs.length}</small></h3>
+    ${bs.length?`<div class="list">${bs.map(b=>{const c=expClass(b.exp);return`<div class="row"><span class="edge ${c==='n'?'':c}"></span><div class="main"><div class="nm">${num(b.qty)} ${h(t.unit)}${b.brand?' · '+h(b.brand):''}</div><div class="sub">${h(b.loc||'nincs hely megadva')}${b.exp?' · '+fmtD(b.exp):''}</div><div style="margin-top:4px">${expChip(b.exp)}</div></div><div class="btns" style="justify-content:flex-end;max-width:170px"><button class="btn sm" data-act="use1" data-id="${h(b.id)}">−1</button><button class="btn sm" data-act="editBatch" data-id="${h(b.id)}">Szerk.</button><button class="btn sm" data-act="take" data-id="${h(b.id)}">Kivétel</button>${c==='r'?`<button class="btn sm dan" data-act="waste" data-id="${h(b.id)}">Selejt</button>`:''}</div></div>`}).join('')}</div>`:'<div class="empty">Nincs tétel.</div>'}
+    <div class="btns mt"><button class="btn acc grow" data-act="addFor" data-id="${h(tid)}">+ Új tétel ehhez</button>${sh?'':`<button class="btn grow" data-act="toList" data-id="${h(tid)}">Bevásárlólistára</button>`}<button class="btn grow" data-act="editType" data-id="${h(tid)}">Terméktípus szerkesztése</button></div>
+    ${(t.codes||[]).length?`<p class="hint mt">Vonalkódok: ${t.codes.map(x=>h(x.c)+(x.b?' ('+h(x.b)+')':'')).join(', ')}</p>`:''}
+    ${logs.length?`<h3>Legutóbbi változások</h3>${logs.map(logRow).join('')}`:''}`};
+  openSheet(draw(),()=>{const y=$('#sheet').scrollTop;$('#sheet').innerHTML=`<div class="grab"></div>`+draw();$('#sheet').scrollTop=y});
+}
+
+/* ---------- Terméktípus űrlap ---------- */
+const nameHTML=t=>`<label>Terméktípus neve<input id="tName" value="${h(t.name||'')}" placeholder="pl. Kristálycukor" autocomplete="off"></label>
+   <div id="tDup"></div>
+   <p class="hint" style="margin-top:-6px">A típus márkától független: tíz különböző márkájú kristálycukor ugyanaz a típus, a porcukor viszont külön típus.</p>`;
+function typeFormHTML(t,skipName){
+  const cats=S.settings.cats;const cat=t.cat||cats[0].n;const subs=(cats.find(c=>c.n===cat)||cats[0]).s;
+  return`<div class="form" id="tf">
+   ${skipName?'':nameHTML(t)}
+   <div class="two"><label>Kategória<select id="tCat">${cats.map(c=>`<option ${c.n===cat?'selected':''}>${h(c.n)}</option>`).join('')}${cats.some(c=>c.n===cat)?'':`<option selected>${h(cat)}</option>`}</select></label>
+   <label>Alkategória<select id="tSub">${subs.map(s=>`<option ${s===t.sub?'selected':''}>${h(s)}</option>`).join('')}${t.sub&&!subs.includes(t.sub)?`<option selected>${h(t.sub)}</option>`:''}</select></label></div>
+   <label>Mértékegység<select id="tUnit">${UNITS.map(u=>`<option ${u===(t.unit||'db')?'selected':''}>${u}</option>`).join('')}</select></label>
+   <div><label style="margin-bottom:4px">Készlet típusa</label><div class="seg" id="tKind"><button type="button" data-k="allando" class="${t.kind==='allando'?'on':''}">Állandó</button><button type="button" data-k="alkalmi" class="${t.kind!=='allando'?'on':''}">Alkalmi</button></div></div>
+   <div class="two" id="tMinRow" ${t.kind==='allando'?'':'hidden'}><label>Minimum mennyiség<input id="tMin" type="number" inputmode="decimal" min="0" step="any" value="${h(t.min??'')}"></label><label>Kívánt mennyiség<input id="tTarget" type="number" inputmode="decimal" min="0" step="any" value="${h(t.target??'')}" placeholder="nem kötelező"></label></div>
+   <p class="hint" id="tKindHint">${t.kind==='allando'?'Ha a készlet a minimum alá csökken, a termék automatikusan a beszerzési javaslatok közé kerül, és a kívánt mennyiségig tölti fel.':'Nyilvántartjuk, de nem figyeljük, hogy mindig legyen belőle.'}</p>
+  </div>`;
+}
+function bindTypeForm(selfId){
+  const cats=S.settings.cats;
+  $('#tCat').onchange=e=>{const c=cats.find(c=>c.n===e.target.value);$('#tSub').innerHTML=(c?c.s:['Egyéb']).map(s=>`<option>${h(s)}</option>`).join('')};
+  $('#tKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#tKind').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));const al=b.dataset.k==='allando';$('#tMinRow').hidden=!al;$('#tKindHint').textContent=al?'Ha a készlet a minimum alá csökken, a termék automatikusan a beszerzési javaslatok közé kerül, és a kívánt mennyiségig tölti fel.':'Nyilvántartjuk, de nem figyeljük, hogy mindig legyen belőle.'};
+  const dup=()=>{const n=norm($('#tName').value);const hit=n&&typesArr().find(t=>t.id!==selfId&&norm(t.name)===n);$('#tDup').innerHTML=hit?`<div class="chip y" style="white-space:normal">Már van ilyen nevű terméktípus: ${h(hit.name)}</div>`:''};
+  $('#tName').addEventListener('input',dup);dup();$('#tUnit').onchange=e=>{if($('#bUnit'))$('#bUnit').textContent=e.target.value};
+}
+function readTypeForm(base){
+  const name=$('#tName').value.trim();if(!name){$('#tName').focus();toast('Add meg a terméktípus nevét');return null}
+  const kind=$('#tKind .on').dataset.k;
+  return Object.assign(base||{id:uid(),codes:[],ever:false,created:Date.now()},{name,cat:$('#tCat').value,sub:$('#tSub').value,unit:$('#tUnit').value,kind,min:kind==='allando'?r2($('#tMin').value):0,target:kind==='allando'?r2($('#tTarget').value):0});
+}
+function openTypeEdit(tid){const t=T(tid);
+  openSheet(hd('Terméktípus szerkesztése',h(t.name))+typeFormHTML(t)+`
+   ${(t.codes||[]).length?`<h3>Vonalkódok</h3><div class="list">${t.codes.map((x,i)=>`<div class="row"><div class="main"><div class="nm">${h(x.c)}</div><div class="sub">${h(x.b||'márka nincs megadva')}</div></div><button class="btn sm dan" data-act="rmCode" data-i="${i}" data-id="${h(tid)}">Eltávolítás</button></div>`).join('')}</div>`:''}
+   <div class="btns mt"><button class="btn dan" data-act="delType" data-id="${h(tid)}">Típus törlése</button><span class="grow"></span><button class="btn" data-act="type" data-id="${h(tid)}">Mégse</button><button class="btn pri" data-act="saveType" data-id="${h(tid)}">Mentés</button></div>`);
+  bindTypeForm(tid);
+}
+
+/* ---------- Tétel űrlap ---------- */
+function locOptions(sel){const locs=new Set(S.settings.locs);Object.values(S.batches).forEach(b=>b.loc&&locs.add(b.loc));if(sel)locs.add(sel);return`<option value="">– nincs megadva –</option>`+[...locs].map(l=>`<option ${l===sel?'selected':''}>${h(l)}</option>`).join('')+`<option value="__new">+ Új hely…</option>`}
+function lastLoc(tid){const b=batchesOf(tid).slice(-1)[0];return b?b.loc:''}
+function expCardHTML(exp,noExp){return`<div class="expcard" id="expCard"><label for="bExp" class="explbl">Lejárati dátum <span class="hint" id="expInfo"></span></label><input id="bExp" type="date" value="${h(exp||'')}" ${noExp?'disabled':''}>
+  <div class="btns" id="expQuick" style="margin-top:8px"><button type="button" class="btn sm" data-d="7">+1 hét</button><button type="button" class="btn sm" data-m="1">+1 hó</button><button type="button" class="btn sm" data-m="3">+3 hó</button><button type="button" class="btn sm" data-m="6">+6 hó</button><button type="button" class="btn sm" data-m="12">+1 év</button><button type="button" class="btn sm" data-m="24">+2 év</button></div>
+  <label class="inline-check"><input type="checkbox" id="bNoExp" ${noExp?'checked':''}> Nincs lejárata (pl. só, háztartási cikk)</label></div>`}
+function batchFormHTML(b,unit,isNew){const noExp=b.noExp??(!isNew&&!b.exp);return`<div class="form">
+  ${expCardHTML(b.exp,noExp)}
+  <div><label for="bQty">Mennyiség</label><div class="stepper" style="margin-top:4px"><button type="button" class="btn" data-act="bstep" data-d="-1" aria-label="Kevesebb">−</button><input id="bQty" type="number" inputmode="decimal" min="0" step="any" value="${h(b.qty??1)}"><button type="button" class="btn" data-act="bstep" data-d="1" aria-label="Több">+</button><span class="unit" id="bUnit">${h(unit)}</span></div></div>
+  <div class="two"><label>Tárolási hely<select id="bLoc">${locOptions(b.loc||'')}</select></label><label>Márka<input id="bBrand" value="${h(b.brand||'')}" placeholder="pl. Koronás"></label></div>
+ </div>`}
+function bindBatchForm(){
+  const info=()=>{const v=$('#bExp').value;const el=$('#expInfo');if(!el)return;if(!v||$('#bNoExp').checked){el.textContent='';return}const c=expClass(v);el.innerHTML=`<span class="chip ${c==='n'?'':c}">${h(expLabel(v))}</span>`};
+  $('#expQuick').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=new Date();if(b.dataset.d)d.setDate(d.getDate()+ +b.dataset.d);else d.setMonth(d.getMonth()+ +b.dataset.m);$('#bNoExp').checked=false;$('#bExp').disabled=false;$('#bExp').value=ymd(d);$('#expCard').classList.remove('bad');info()};
+  $('#bExp').oninput=()=>{$('#expCard').classList.remove('bad');info()};
+  $('#bNoExp').onchange=e=>{$('#bExp').disabled=e.target.checked;if(e.target.checked)$('#bExp').value='';$('#expCard').classList.remove('bad');info()};
+  info();
+  $('#bLoc').onchange=e=>{if(e.target.value==='__new'){const sel=e.target;sel.outerHTML=`<input id="bLoc" placeholder="pl. Kamra alsó polc">`;$('#bLoc').focus()}};
+}
+function readBatchForm(){
+  const exp=$('#bExp').value,noExp=$('#bNoExp').checked;
+  if(!exp&&!noExp){const c=$('#expCard');c.classList.add('bad');c.scrollIntoView({block:'center',behavior:'smooth'});$('#bExp').focus();toast('Add meg a lejárati dátumot, vagy jelöld: nincs lejárata');return null}
+  const qty=r2($('#bQty').value);if(!(qty>0)){$('#bQty').focus();toast('A mennyiség legyen nagyobb nullánál');return null}
+  const loc=$('#bLoc').value.trim();if(loc&&!S.settings.locs.includes(loc)){S.settings.locs.push(loc);saveSettings()}
+  return{qty,exp:noExp?'':exp,loc,brand:$('#bBrand').value.trim()}}
+function keepForm(){const g=i=>$(i)?$(i).value:undefined;return{exp:g('#bExp'),noExp:$('#bNoExp')?.checked,qty:g('#bQty'),loc:g('#bLoc'),brand:g('#bBrand'),name:g('#tName')}}
+function openBatchEdit(bid){const b=S.batches[bid];const t=T(b.typeId);
+  openSheet(hd('Tétel szerkesztése',h(t.name))+batchFormHTML(b,t.unit)+`<div class="btns end mt"><button class="btn" data-act="type" data-id="${h(t.id)}">Mégse</button><button class="btn pri" data-act="saveBatch" data-id="${h(bid)}">Mentés</button></div>`);bindBatchForm()}
+
+/* ---------- Felvétel varázsló ---------- */
+let A={};
+function openAdd(preset){A=Object.assign({step:'code',code:'',typeId:null,brand:'',pre:{},src:''},preset||{});drawAdd()}
+function drawAdd(){
+  if(A.step==='code'){
+    const live=window.self===window.top&&!!navigator.mediaDevices?.getUserMedia;
+    openSheet(hd('Új tétel felvétele','Olvasd be a vonalkódot, vagy vedd fel kézzel')+`
+     <div class="form"><label>Vonalkód<div class="two" style="grid-template-columns:minmax(0,1fr) auto;margin-top:4px"><input id="aCode" inputmode="numeric" autocomplete="off" placeholder="pl. 5998817311110" value="${h(A.code)}"><button class="btn pri" data-act="codeGo">Tovább</button></div></label>
+     <div class="btns">${live?`<button class="btn acc grow" data-act="live">Beolvasás kamerával</button>`:''}<button class="btn ${live?'':'acc '}grow" data-act="photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Vonalkód fotózása</button></div>
+     <div id="camBox"></div><div id="aMsg" class="hint"></div>
+     <button class="btn mt" data-act="noCode">Vonalkód nélküli termék felvétele</button></div>`);
+    setTimeout(()=>$('#aCode')?.focus(),50);return}
+  if(A.step==='sheet'){
+    const t=A.typeId&&T(A.typeId);const p=A.pre||{};const k=A.keep||{};A.keep=null;
+    const unit=t?t.unit:(p.unit||'db');
+    openSheet(hd(t?h(t.name):'Termék adatlap',A.code?'Vonalkód: '+h(A.code):'Kézi felvétel')+
+     (A.src?`<div class="card src" style="margin-bottom:12px">${A.src}</div>`:'')+
+     (t?`<div class="row" style="margin-bottom:12px"><div class="main"><div class="nm">${h(t.name)}</div><div class="sub">${h(t.cat+' › '+t.sub)} · ${t.kind==='allando'?'állandó':'alkalmi'} · van ${num(total(t.id))} ${h(t.unit)}</div></div><button class="btn sm" data-act="changeType">Másik típus</button></div>`
+       :`<div class="form" style="margin-bottom:12px">${nameHTML({name:k.name??p.name})}<div id="typeSug"></div></div>`)+
+     batchFormHTML({qty:k.qty??A.qtyPreset??1,exp:k.exp,noExp:k.noExp,brand:k.brand??A.brand??p.brand??'',loc:k.loc??A.loc??(t?lastLoc(t.id):'')},unit,true)+
+     (t?'':`<h3>Termék adatai</h3>${typeFormHTML({cat:p.cat,sub:p.sub,unit,kind:p.kind||'alkalmi'},true)}`)+
+     `<div class="btns mt"><button class="btn" data-act="addBack">‹ Vissza</button><span class="grow"></span><button class="btn" data-act="saveAdd" data-more="1">Mentés és következő</button><button class="btn pri" data-act="saveAdd">Rendben, mentés</button></div>`);
+    bindBatchForm();
+    if(!t){bindTypeForm(null);
+      const sug=()=>{const words=norm($('#tName').value).split(/\s+/).filter(w=>w.length>2);let ts=[];
+        if(words.length)ts=typesArr().map(x=>({x,s:words.filter(w=>norm(x.name+' '+x.sub).includes(w)).length})).filter(o=>o.s).sort((a,b)=>b.s-a.s).slice(0,4).map(o=>o.x);
+        $('#typeSug').innerHTML=ts.length?`<p class="hint" style="margin:0 0 6px">Meglévő terméktípus? Koppints rá, és ehhez kerül a tétel:</p><div class="btns">${ts.map(x=>`<button type="button" class="btn sm" data-act="pickType" data-id="${h(x.id)}">${h(x.name)}</button>`).join('')}</div>`:''};
+      $('#tName').addEventListener('input',sug);sug();
+      if(!$('#tName').value)setTimeout(()=>$('#tName')?.focus(),60)}
+  }
+}
+async function handleCode(code){
+  code=String(code||'').replace(/\s+/g,'');if(!code){toast('Írd be vagy olvasd be a vonalkódot');return}
+  A.code=code;stopCam();const hit=findByCode(code);
+  if(hit){A.typeId=hit.t.id;A.brand=hit.brand;A.src=`<b>Felismert termék</b>Ezt a vonalkódot már ismeri a Kamraőr. Ellenőrizd az adatokat, add meg a lejáratot, és mentsd.`;A.step='sheet';drawAdd();return}
+  const msg=$('#aMsg');if(msg)msg.textContent='Keresés az online termékadatbázisokban…';
+  let p=await offLookup(code,'world.openfoodfacts.org'),src='Open Food Facts';
+  if(!p){const q=await offLookup(code,'world.openproductsfacts.org');if(q){p=q;src='Open Products Facts'}else if(p===null&&q===undefined)p=null}
+  A.typeId=null;A.pre={};A.brand='';
+  const link=`<a href="https://hu.openfoodfacts.org/product/${encodeURIComponent(code)}" target="_blank" rel="noopener">megnézheted az Open Food Facts oldalán</a>`;
+  if(p){const g=guessCat(p)||[];A.pre={name:p.generic||p.name||'',brand:p.brand||'',cat:g[0],sub:g[1]};A.brand=p.brand||'';
+    // ha már van ilyen nevű típus, rögtön ahhoz rendeljük
+    const ex=A.pre.name&&typesArr().find(t=>norm(t.name)===norm(A.pre.name));if(ex)A.typeId=ex.id;
+    A.src=`<b>Adatlap kitöltve: ${h(p.name||'névtelen termék')}</b>${p.brand?'Márka: '+h(p.brand)+(p.quantity?' · '+h(p.quantity):'')+'<br>':''}Forrás: ${src}. Ellenőrizd vagy módosítsd a mezőket – a terméktípus nevét érdemes márka nélkül megadni (pl. „Kristálycukor”).`}
+  else if(p===undefined)A.src=`<b>Új vonalkód</b>Az online termékadatbázis most nem érhető el (${link}). Töltsd ki egyszer az adatlapot, legközelebb a Kamraőr magától felismeri ezt a vonalkódot.`;
+  else A.src=`<b>Új vonalkód</b>Ez a termék nincs benne az online adatbázisokban. Töltsd ki egyszer az adatlapot, legközelebb a Kamraőr magától felismeri ezt a vonalkódot.`;
+  A.step='sheet';drawAdd();
+}
+async function offLookup(code,host){
+  try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),7000);
+    const r=await fetch(`https://${host}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_hu,generic_name_hu,brands,quantity,categories_tags`,{signal:ctl.signal});clearTimeout(tm);
+    if(r.status===404)return null;const j=await r.json();if(j.status!==1||!j.product)return null;const p=j.product;
+    return{name:p.product_name_hu||p.product_name||'',generic:p.generic_name_hu||'',brand:(p.brands||'').split(',')[0].trim(),quantity:p.quantity||'',tags:p.categories_tags||[]}
+  }catch(e){return undefined}
+}
+function guessCat(p){const t=(p.tags||[]).join(' ')+' '+norm(p.name);
+  const M=[[/sugar|cukor/,'Szárazáru','Cukor'],[/flour|liszt/,'Szárazáru','Liszt'],[/rice|rizs/,'Szárazáru','Rizs'],[/pasta|teszta|noodle/,'Szárazáru','Tészta'],[/legume|bean|lentil|chickpea|bab|lencse/,'Szárazáru','Hüvelyesek'],[/salt|spice|so\b|fuszer/,'Szárazáru','Só és fűszerek'],[/coffee|tea/,'Szárazáru','Kávé, tea'],[/cereal|oat|zab/,'Szárazáru','Gabonafélék, pehely'],
+   [/canned-fish|tuna|sardine|hal/,'Konzervek és befőttek','Halkonzerv'],[/canned-meat|pate|pastetom/,'Konzervek és befőttek','Húskonzerv'],[/tomato|paradicsom|sauce/,'Konzervek és befőttek','Paradicsom, szósz'],[/jam|compote|lekvar|befott/,'Konzervek és befőttek','Befőtt, lekvár'],[/pickle|savanyu/,'Konzervek és befőttek','Savanyúság'],[/canned/,'Konzervek és befőttek','Zöldségkonzerv'],
+   [/uht|long-life|tartos tej/,'Folyadékok és italok','Tartós tej'],[/water|viz/,'Folyadékok és italok','Víz'],[/juice|soda|soft-drink|udito/,'Folyadékok és italok','Gyümölcslé, üdítő'],[/oil|olaj/,'Folyadékok és italok','Étolaj'],[/vinegar|ecet/,'Folyadékok és italok','Ecet'],[/beverage/,'Folyadékok és italok','Egyéb ital'],
+   [/frozen/,'Hűtött és fagyasztott','Fagyasztott zöldség'],[/dairy|cheese|yogurt|sajt|joghurt/,'Hűtött és fagyasztott','Tejtermék'],[/meat|sausage|kolbasz/,'Hűtött és fagyasztott','Hús, felvágott']];
+  for(const [re,c,s] of M)if(re.test(t))return[c,s];return null}
+
+/* ---------- Kamera ---------- */
+let camStream=null,camTimer=null;
+function stopCam(){if(camTimer)clearInterval(camTimer);camTimer=null;if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null}
+let zxP=null;
+function loadZX(){return zxP||(zxP=new Promise((ok,no)=>{if(window.ZXing)return ok(window.ZXing);const s=document.createElement('script');s.src=window.self===window.top&&location.protocol!=='file:'?'zxing.min.js':'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>ok(window.ZXing);s.onerror=()=>{zxP=null;no()};document.head.appendChild(s)}))}
+async function detector(){if('BarcodeDetector' in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.length)return new BarcodeDetector({formats:f.filter(x=>/ean|upc|code|itf|qr/.test(x))})}catch(e){}}return null}
+async function decodeImage(file){
+  const msg=$('#aMsg');if(msg)msg.textContent='Vonalkód keresése a képen…';
+  const url=URL.createObjectURL(file);
+  try{const img=new Image();img.src=url;await img.decode();
+    const d=await detector();if(d){const r=await d.detect(img);if(r[0])return r[0].rawValue}
+    const ZX=await loadZX();const hints=new Map();hints.set(ZX.DecodeHintType.TRY_HARDER,true);
+    const rd=new ZX.BrowserMultiFormatReader(hints);
+    // kicsinyített változat a gyorsabb, megbízhatóbb felismeréshez
+    const res=await rd.decodeFromImageElement(img).catch(()=>null);if(res)return res.getText();
+    const c=document.createElement('canvas');const sc=Math.min(1,1200/Math.max(img.width,img.height));c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const img2=new Image();img2.src=c.toDataURL('image/jpeg',.9);await img2.decode();const res2=await rd.decodeFromImageElement(img2).catch(()=>null);return res2?res2.getText():null;
+  }catch(e){return null}finally{URL.revokeObjectURL(url)}
+}
+async function startLive(){
+  const box=$('#camBox');
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){box.innerHTML='<p class="hint">A kamera itt nem érhető el. Használd a „Vonalkód fotózása” gombot.</p>';return}
+  box.innerHTML='<video class="video" id="vid" playsinline muted></video><p class="hint">Tartsd a vonalkódot a kamera elé.</p>';
+  const v=$('#vid');v.srcObject=camStream;await v.play().catch(()=>{});
+  const d=await detector();
+  if(d){camTimer=setInterval(async()=>{try{const r=await d.detect(v);if(r[0]){const c=r[0].rawValue;stopCam();handleCode(c)}}catch(e){}},300);return}
+  try{const ZX=await loadZX();const rd=new ZX.BrowserMultiFormatReader();const c=document.createElement('canvas');
+    camTimer=setInterval(async()=>{if(!v.videoWidth)return;c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);const im=new Image();im.src=c.toDataURL('image/jpeg',.8);try{await im.decode();const r=await rd.decodeFromImageElement(im);if(r){stopCam();handleCode(r.getText())}}catch(e){}},700)}
+  catch(e){box.innerHTML+='<p class="hint">A vonalkód-felismerő nem töltődött be.</p>'}
+}
+$('#photoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const code=await decodeImage(f);
+  if(code){if($('#aCode'))$('#aCode').value=code;handleCode(code)}else{const m=$('#aMsg');if(m)m.textContent='Nem sikerült vonalkódot találni a képen. Próbáld közelebbről, élesebben, vagy írd be a számot.'}};
+
+/* ---------- Bevásárlás ---------- */
+function addToList(tid,silent){const t=T(tid);if(!t||openShopFor(tid))return;put('shop',{id:uid(),typeId:tid,qty:wantQty(t),added:Date.now()});if(!silent)toast(t.name+' felkerült a listára')}
+function openShopEdit(sid){const it=S.shop[sid];const t=it.typeId&&T(it.typeId);
+  openSheet(hd('Listatétel',h(t?t.name:it.name))+`<div class="form">${t?'':`<label>Megnevezés<input id="seName" value="${h(it.name)}"></label>`}<label>Beszerzendő mennyiség${t?' ('+h(t.unit)+')':''}<input id="seQty" type="number" inputmode="decimal" min="0" step="any" value="${h(it.qty)}"></label></div>
+   <div class="btns mt"><button class="btn dan" data-act="rmShop" data-id="${h(sid)}">Levétel a listáról</button><span class="grow"></span><button class="btn pri" data-act="saveShop" data-id="${h(sid)}">Mentés</button></div>`)}
+function openRestock(sid){const it=S.shop[sid];if(!it)return;
+  if(it.typeId&&T(it.typeId)){const t=T(it.typeId);
+    openSheet(hd('Beérkezett: '+h(t.name),'A tétel bekerül a készletbe, és lekerül a listáról')+batchFormHTML({qty:it.qty,loc:lastLoc(t.id)},t.unit,true)+`<label class="mt">Vonalkód (nem kötelező)<input id="rCode" inputmode="numeric" placeholder="ha új márkát vettél"></label><div class="btns end mt"><button class="btn" data-act="close">Mégse</button><button class="btn pri" data-act="saveRestock" data-id="${h(sid)}">Készletbe veszem</button></div>`);bindBatchForm();return}
+  // ismeretlen termék: típus kiválasztás / létrehozás a varázslóval
+  openAdd({step:'sheet',pre:{name:it.name,kind:'alkalmi'},shopId:sid,qtyPreset:it.qty,src:'<b>Új termék beérkezett</b>Döntsd el lent, hogy állandó vagy alkalmi készlet legyen, majd add meg a lejáratot.'});
+}
+
+/* ---------- Alap készlet ---------- */
+const STARTER=[['Finomliszt','Szárazáru','Liszt','kg',10,20],['Kristálycukor','Szárazáru','Cukor','kg',5,10],['Porcukor','Szárazáru','Cukor','kg',1,2],['Rizs','Szárazáru','Rizs','kg',5,10],['Száraztészta','Szárazáru','Tészta','kg',5,10],['Szárazbab','Szárazáru','Hüvelyesek','kg',2,4],['Lencse','Szárazáru','Hüvelyesek','kg',2,4],['Zabpehely','Szárazáru','Gabonafélék, pehely','kg',2,4],['Só','Szárazáru','Só és fűszerek','kg',2,3],['Fűszerpaprika','Szárazáru','Só és fűszerek','g',200,500],['Paradicsompüré','Konzervek és befőttek','Paradicsom, szósz','db',10,20],['Babkonzerv','Konzervek és befőttek','Zöldségkonzerv','db',10,20],['Kukoricakonzerv','Konzervek és befőttek','Zöldségkonzerv','db',10,20],['Napraforgó étolaj','Folyadékok és italok','Étolaj','l',5,10],['Tartós tej','Folyadékok és italok','Tartós tej','l',15,30],['Ásványvíz','Folyadékok és italok','Víz','l',30,60],['WC-papír','Higiéniai és háztartási','Papíráru','tekercs',16,32],['Mosogatószer','Higiéniai és háztartási','Tisztítószer','db',2,4],['Folyékony szappan','Higiéniai és háztartási','Tisztálkodás','db',2,4]];
+function loadStarter(){let n=0;for(const [name,cat,sub,unit,min,target] of STARTER){if(typesArr().some(t=>norm(t.name)===norm(name)))continue;put('types',{id:uid(),name,cat,sub,unit,kind:'allando',min,target,codes:[],ever:false,created:Date.now()});n++}
+  render();toast(n?`${n} állandó terméktípus létrehozva – a mennyiségeket bármikor módosíthatod`:'Az alap terméktípusok már megvannak')}
+
+/* ---------- Mentés ---------- */
+function markBackup(){S.settings.lastBackup=Date.now();saveSettings();render()}
+function backupJSON(){return JSON.stringify({app:'kamraor',version:1,exported:new Date().toISOString(),types:S.types,batches:S.batches,shop:S.shop,log:S.log,settings:S.settings},null,1)}
+async function doExport(){const data=backupJSON();const name='kamraor-mentes-'+today()+'.json';
+  try{const dl=window.claude?.use?await claude.use('downloads'):null;if(dl){await dl.save({filename:name,data,mimeType:'application/json'});markBackup();toast('Mentés elkészült');return}}catch(e){if(e&&/declin|cancel|abort/i.test(String(e.code||e.message||e))){toast('Letöltés megszakítva');return}}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);markBackup();toast('Mentés letöltve: '+name)}catch(e){}
+  $('#bkOut').innerHTML=`<p class="hint mt">Ha a letöltés nem indult el, másold ki az alábbi szöveget, és mentsd el egy fájlba.</p><textarea readonly style="min-height:160px">${h(data)}</textarea>`}
+function applyBackup(txt){let d;try{d=JSON.parse(txt)}catch(e){toast('Ez nem érvényes mentésfájl');return}
+  if(!d||d.app!=='kamraor'||!d.types){toast('Ez nem Kamraőr mentés');return}
+  ask(`A visszaállítás lecseréli a jelenlegi adatokat (${Object.keys(S.types).length} típus, ${Object.keys(S.batches).length} tétel) a mentés tartalmára (${Object.keys(d.types).length} típus, ${Object.keys(d.batches||{}).length} tétel). Folytatod?`,'Visszaállítás',()=>{
+    const sn={types:d.types||{},batches:d.batches||{},shop:d.shop||{},log:d.log||{}};restoreSnap(sn);if(d.settings){S.settings=Object.assign(defSettings(),d.settings);saveSettings()}render();toast('Visszaállítva')})}
+$('#restoreIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)f.text().then(applyBackup)};
+
+/* ================= Események ================= */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act],[data-tab]');if(!el)return;
+  if(el.dataset.tab){go(el.dataset.tab);return}
+  const a=el.dataset.act,id=el.dataset.id;
+  if(el.tagName==='BUTTON'||el.dataset.act)e.stopPropagation();
+  switch(a){
+  case'close':closeSheet();break;
+  case'tab':go(el.dataset.t);break;
+  case'filter':$('#fSt').value=el.dataset.st;$('#q').value='';go('keszlet');renderStock();break;
+  case'catFilter':$('#fCat').value='c:'+el.dataset.c;$('#fSt').value='';go('keszlet');renderStock();break;
+  case'add':openAdd();break;
+  case'starter':loadStarter();break;
+  case'type':openType(id);break;
+  case'use1':{const b=S.batches[id];if(!b)break;const t=T(b.typeId);const sn=snapshot();const take=Math.min(1,b.qty);b.qty=r2(b.qty-take);if(b.qty<=0)del('batches',b.id);else put('batches',b);log({typeId:t.id,name:t.name,delta:-take,kind:'ki',note:b.brand||''});render();toast(`${t.name}: −${num(take)} ${t.unit}`,()=>restoreSnap(sn));break}
+  case'step':{const i=$('#useQty');i.value=Math.max(0,r2((+i.value||0)+ +el.dataset.d));break}
+  case'useN':{const q=r2($('#useQty').value);if(!(q>0))break;const t=T(id);const sn=snapshot();const done=consume(id,q);render();toast(done<q?`Csak ${num(done)} ${t.unit} volt, az mind felhasználva`:`${t.name}: −${num(done)} ${t.unit}`,()=>restoreSnap(sn));break}
+  case'take':case'waste':{const b=S.batches[id];const sn=snapshot();takeBatch(id,a==='take'?'kivet':'selejt');render();toast(a==='take'?'Tétel kivéve':'Tétel selejtezve',()=>restoreSnap(sn));break}
+  case'editBatch':openBatchEdit(id);break;
+  case'saveBatch':{const b=S.batches[id];const v=readBatchForm();if(!v)break;const diff=r2(v.qty-b.qty);Object.assign(b,v);put('batches',b);if(diff)log({typeId:b.typeId,name:T(b.typeId).name,delta:diff,kind:'korr',note:'mennyiség javítva'});render();openType(b.typeId);toast('Tétel mentve');break}
+  case'addFor':openAdd({step:'sheet',typeId:id});break;
+  case'bstep':{const i=$('#bQty');i.value=Math.max(0,r2((+i.value||0)+ +el.dataset.d));break}
+  case'changeType':{A.keep=keepForm();A.keep.name='';A.typeId=null;drawAdd();break}
+  case'editType':openTypeEdit(id);break;
+  case'saveType':{const t=T(id);const v=readTypeForm(t);if(!v)break;put('types',v);render();openType(id);toast('Terméktípus mentve');break}
+  case'delType':{const t=T(id);const nb=batchesOf(id).length;ask(`Biztosan törlöd a(z) „${h(t.name)}” terméktípust${nb?` és a hozzá tartozó ${nb} tételt`:''}? A napló bejegyzései megmaradnak.`,'Törlés',()=>{const sn=snapshot();batchesOf(id).forEach(b=>del('batches',b.id));const sh=openShopFor(id);if(sh)del('shop',sh.id);del('types',id);render();toast('Terméktípus törölve',()=>restoreSnap(sn))});break}
+  case'rmCode':{const t=T(id);t.codes.splice(+el.dataset.i,1);put('types',t);openTypeEdit(id);break}
+  case'toList':addToList(id);render();break;
+  case'allToList':needs().forEach(t=>addToList(t.id,true));render();toast('Javasolt tételek a listára kerültek');break;
+  case'editShop':openShopEdit(id);break;
+  case'saveShop':{const it=S.shop[id];it.qty=r2($('#seQty').value)||it.qty;if($('#seName'))it.name=$('#seName').value.trim()||it.name;put('shop',it);closeSheet();render();break}
+  case'rmShop':{const sn=snapshot();del('shop',id);closeSheet();render();toast('Levéve a listáról',()=>restoreSnap(sn));break}
+  case'restock':openRestock(id);break;
+  case'saveRestock':{const it=S.shop[id];const v=readBatchForm();if(!v)break;const code=$('#rCode').value.replace(/\s+/g,'');addBatch(Object.assign(v,{typeId:it.typeId,code,note:'beszerzés'+(v.brand?' · '+v.brand:'')}));del('shop',id);closeSheet();render();toast(T(it.typeId).name+' készletbe véve');break}
+  case'copyList':{const txt=Object.values(S.shop).map(it=>{const t=it.typeId&&T(it.typeId);return`- ${t?t.name:it.name}: ${num(it.qty)} ${t?t.unit:(it.unit||'')}`.trim()}).join('\n');navigator.clipboard?.writeText('Beszerzési lista\n'+txt).then(()=>toast('Lista a vágólapon'),()=>toast('A másolás nem sikerült'));break}
+  case'more':moreView=el.dataset.v;renderMore();window.scrollTo(0,0);break;
+  case'saveSettings':{const s=S.settings;s.red=Math.max(0,parseInt($('#sRed').value)||0);s.yellow=Math.max(s.red,parseInt($('#sYel').value)||0);
+    s.locs=$('#sLocs').value.split('\n').map(x=>x.trim()).filter(Boolean);
+    const cats=$('#sCats').value.split('\n').map(l=>{const i=l.indexOf(':');const n=(i<0?l:l.slice(0,i)).trim();const sub=(i<0?'':l.slice(i+1)).split(',').map(x=>x.trim()).filter(Boolean);return n?{n,s:sub.length?sub:['Egyéb']}:null}).filter(Boolean);
+    if(cats.length)s.cats=cats;saveSettings();render();toast('Beállítások mentve');break}
+  case'export':doExport();break;
+  case'copyBackup':navigator.clipboard?.writeText(backupJSON()).then(()=>{markBackup();toast('Mentés a vágólapon – illeszd be egy fájlba vagy jegyzetbe')},()=>toast('A másolás nem sikerült'));break;
+  case'pickRestore':$('#restoreIn').click();break;
+  case'restoreTxt':applyBackup($('#rsTxt').value);break;
+  case'wipe':ask('Biztosan törölsz minden terméket, tételt, listát és naplót? Ez nem vonható vissza, ezért előtte készíts mentést.','Minden törlése',()=>{restoreSnap({types:{},batches:{},shop:{},log:{}});toast('Minden adat törölve')});break;
+  case'undo':if(undoFn){undoFn();undoFn=null;$('#toast').classList.remove('on')}break;
+  /* felvétel */
+  case'codeGo':handleCode($('#aCode').value);break;
+  case'photo':$('#photoIn').click();break;
+  case'live':startLive();break;
+  case'noCode':A.code='';A.typeId=null;A.pre={};A.src='';A.step='sheet';drawAdd();break;
+  case'addBack':A.step='code';drawAdd();break;
+  case'pickType':{A.keep=keepForm();A.typeId=id;drawAdd();break}
+  case'saveAdd':{let nt=null;if(!A.typeId){if(!$('#tName').value.trim()){$('#tName').focus();toast('Add meg a terméktípus nevét');break}}
+    const v=readBatchForm();if(!v)break;
+    if(!A.typeId){nt=readTypeForm(null);if(!nt)break;const ex=typesArr().find(x=>norm(x.name)===norm(nt.name));if(ex)A.typeId=ex.id;else{put('types',nt);A.typeId=nt.id}}
+    const t=T(A.typeId);addBatch(Object.assign(v,{typeId:A.typeId,code:A.code,note:A.shopId?'beszerzés'+(v.brand?' · '+v.brand:''):''}));
+    if(A.shopId){del('shop',A.shopId)}render();toast(`${t.name}: +${num(v.qty)} ${t.unit} készletbe véve`);
+    if(el.dataset.more){openAdd()}else closeSheet();break}
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('on'))closeSheet();if(e.key==='Enter'&&e.target.id==='aCode'){e.preventDefault();handleCode(e.target.value)}});
+$('#scrim').onclick=closeSheet;
+['q','fCat','fSt','fLoc','fEmpty'].forEach(i=>$('#'+i).addEventListener(i==='q'?'input':'change',renderStock));
+document.addEventListener('submit',e=>{if(e.target.id!=='shopAdd')return;e.preventDefault();const name=$('#saName').value.trim();const qty=r2($('#saQty').value)||1;if(!name)return;
+  const t=typesArr().find(t=>norm(t.name)===norm(name));
+  if(t){if(openShopFor(t.id)){const it=openShopFor(t.id);it.qty=r2(it.qty+qty);put('shop',it)}else put('shop',{id:uid(),typeId:t.id,qty,added:Date.now()})}
+  else put('shop',{id:uid(),typeId:null,name,qty,unit:'',added:Date.now()});
+  render();toast(name+' a listán');setTimeout(()=>$('#saName')?.focus(),30)});
+window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(['fooldal','keszlet','bevasarlas','tobb'].includes(t)&&t!==tab)go(t)});
+
+/* ================= Indulás ================= */
+loadLocal();render();
+if(window.self===window.top&&location.protocol!=='file:'){if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});try{navigator.storage?.persist?.()}catch(e){}}
+{const t=location.hash.slice(1);if(['keszlet','bevasarlas','tobb'].includes(t))go(t)}
+setInterval(()=>{if(!$('#sheet').classList.contains('on'))render()},60*60*1000);
+
+async function connectDb(){
+  if(!window.claude||!window.claude.use)return false;
+  let d=null;try{d=await claude.use('db')}catch(e){}
+  if(!d){setSync('local');return true}
+  db=d;setSync('sync');
+  const fresh={};
+  for(const col of COLS){let decided=false;
+    try{db.collection(col).onSnapshot(snap=>{
+      const fromCache=!!(snap.metadata&&snap.metadata.fromCache);
+      const items={};for(const ds of snap.docs){const v=ds.data();if(v)items[v.id||ds.id]=Object.assign({},v,{id:v.id||ds.id})}
+      if(!decided&&!fromCache){decided=true;fresh[col]=true;
+        if(!snap.docs.length&&Object.keys(S[col]).length){Object.values(S[col]).forEach(o=>remote('set',col+'/'+o.id,o));if(COLS.every(c=>fresh[c]))setSync('ok');return}}
+      if(fromCache&&!snap.docs.length)return;
+      S[col]=items;saveLocal();render();if(COLS.every(c=>fresh[c]))setSync('ok');
+    },err=>{console.warn(err);setSync('err')})}catch(e){console.warn(e);setSync('err')}}
+  try{db.doc('meta/settings').onSnapshot(s=>{if(s.exists){S.settings=Object.assign(defSettings(),s.data());saveLocal();render()}else if(!(s.metadata&&s.metadata.fromCache))remote('set','meta/settings',S.settings)},()=>{})}catch(e){}
+  return true;
+}
+(async()=>{if(!(await connectDb())){let n=0;const iv=setInterval(async()=>{n++;if(await connectDb()||n>10)clearInterval(iv)},500)}})();
+}
+</script>
+</body>
+</html>
