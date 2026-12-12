@@ -121,6 +121,9 @@ nav.tabs .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--
 .explbl{font-size:17px!important;font-weight:700!important;color:var(--ink)!important;display:flex!important;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 #bExp{font-size:20px;font-weight:600;min-height:54px}
 .stepper .unit{align-self:center;font-weight:600;padding:0 4px;white-space:nowrap}
+ #authBox{position:fixed;inset:0;z-index:50;background:var(--pri);overflow-y:auto;padding:calc(24px + env(safe-area-inset-top)) 16px 32px}
+.authin{max-width:420px;margin:0 auto}.authlogo{text-align:center;color:#fff;margin:10px 0 18px}.authlogo h1{margin:6px 0 0;font-size:34px;font-weight:800}.authlogo p{margin:0;opacity:.8}
+#authBox .card{background:var(--bg)}#authBox .ghost{color:#fff}#authBox form .ghost{color:var(--pri2)}
 .src{font-size:15px}.src b{display:block;font-size:17px}
 a{color:var(--pri2)}
 @media(prefers-reduced-motion:no-preference){.sheet.on{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
@@ -169,6 +172,7 @@ a{color:var(--pri2)}
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <div class="toast" id="toast" role="status"></div>
+<div id="authBox" hidden></div>
 <input type="file" id="photoIn" accept="image/*" capture="environment" class="sr" tabindex="-1">
 <input type="file" id="restoreIn" accept="application/json,.json" class="sr" tabindex="-1">
 
@@ -215,18 +219,19 @@ function remote(op,path,data){
 function put(col,o){o.u=Date.now();S[col][o.id]=o;saveLocal();remote('set',col+'/'+o.id,o);scheduleSync()}
 function del(col,id){delete S[col][id];S.dead[col+'/'+id]=Date.now();saveLocal();remote('del',col+'/'+id);scheduleSync()}
 function saveSettings(){S.settings.u=Date.now();saveLocal();remote('set','meta/settings',S.settings);scheduleSync()}
-function setSync(m){const el=$('#sync');el.textContent={local:'Helyi tárolás',sync:'Szinkronizálás…',ok:'Mentve a fiókodba',err:'Szinkron hiba – helyben mentve',synced:'Szinkronizálva',offline:'Offline – később szinkronizál',syncerr:'Szinkron hiba – helyben mentve'}[m]||m;if(typeof moreView!=='undefined'&&moreView==='sync'&&tab==='tobb')renderMore()}
+function setSync(m){const el=$('#sync');el.textContent={local:'Helyi tárolás',sync:'Szinkronizálás…',ok:'Mentve a fiókodba',err:'Szinkron hiba – helyben mentve',synced:'Szinkronizálva',offline:'Offline – később szinkronizál',syncerr:'Szinkron hiba – helyben mentve',relogin:'Lépj be újra'}[m]||m;if(typeof moreView!=='undefined'&&moreView==='sync'&&tab==='tobb')renderMore()}
 
-/* ================= Felhő-szinkron (szinkronkód) ================= */
+/* ================= Fiók és felhő-szinkron (Supabase) ================= */
 const SB_URL='https://cyiwqwyixyfnlkhimuhp.supabase.co',SB_KEY='sb_publishable_lAfpwwztSmy51CF7sWIq3Q_LDajsHpD';
-let syncKey='',syncing=false,syncAgain=false,syncT=null,lastSync=0;
-try{syncKey=localStorage.getItem('kamraor.sync')||'';lastSync=+localStorage.getItem('kamraor.lastSync')||0}catch(e){}
+let auth=null,syncing=false,syncAgain=false,syncT=null,lastSync=0;
+try{auth=JSON.parse(localStorage.getItem('kamraor.auth')||'null');if(auth&&!auth.token)auth=null;lastSync=+localStorage.getItem('kamraor.lastSync')||0}catch(e){}
 const syncAvail=()=>!!(SB_URL&&SB_KEY&&!db&&window.self===window.top);
-const syncOn=()=>syncAvail()&&!!syncKey;
-const fmtKey=k=>k.replace(/(.{4})(?=.)/g,'$1-');
-const cleanKey=k=>String(k||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-function newKey(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const b=new Uint8Array(24);crypto.getRandomValues(b);return[...b].map(x=>A[x%32]).join('')}
-async function rpc(fn,args){const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});if(!r.ok)throw new Error(r.status+' '+(await r.text()));const t=await r.text();return t?JSON.parse(t):null}
+const syncOn=()=>syncAvail()&&!!auth;
+function saveAuth(){try{auth?localStorage.setItem('kamraor.auth',JSON.stringify(auth)):localStorage.removeItem('kamraor.auth')}catch(e){}}
+const HU_ERR=[[/invalid login/i,'Hibás felhasználónév vagy jelszó.'],[/username taken/i,'Ez a felhasználónév már foglalt. Válassz másikat, vagy lépj be.'],[/invalid username/i,'A felhasználónév 3–40 karakter legyen: kisbetű, szám, pont, kötőjel vagy aláhúzás (ékezet és szóköz nélkül).'],[/short password/i,'A jelszó legalább 6 karakter legyen.'],[/invalid session/i,'A belépés lejárt, lépj be újra.'],[/failed to fetch|network|load failed/i,'Nincs internetkapcsolat.']];
+const huErr=m=>{for(const[re,t]of HU_ERR)if(re.test(m))return t;return'Hiba történt: '+m};
+async function rpc(fn,args){let r;try{r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)})}catch(e){throw new Error('network')}
+  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}if(!r.ok)throw new Error((j&&(j.message||j.hint))||('HTTP '+r.status));return j}
 function scheduleSync(){if(!syncOn())return;clearTimeout(syncT);syncT=setTimeout(doSync,2500)}
 function mergeIn(r){if(!r||typeof r!=='object')return false;let ch=false;
   const dead=Object.assign({},S.dead);for(const[k,t]of Object.entries(r.dead||{}))if(!(dead[k]>=t))dead[k]=t;
@@ -237,12 +242,39 @@ function mergeIn(r){if(!r||typeof r!=='object')return false;let ch=false;
   if(r.settings&&(r.settings.u||0)>(S.settings.u||0)){const lb=S.settings.lastBackup;S.settings=Object.assign(defSettings(),r.settings,{lastBackup:lb});ch=true}
   return ch}
 function payload(){const cut=Date.now()-90*864e5;const dead={};for(const[k,t]of Object.entries(S.dead))if(t>cut)dead[k]=t;S.dead=dead;return{app:'kamraor',v:2,types:S.types,batches:S.batches,shop:S.shop,log:S.log,settings:S.settings,dead}}
-async function doSync(){if(!syncOn())return;if(syncing){syncAgain=true;return}syncing=true;setSync('sync');
-  try{const r=await rpc('kamraor_get',{p_key:syncKey});if(mergeIn(r)){saveLocal();render()}
-    await rpc('kamraor_put',{p_key:syncKey,p_data:payload()});lastSync=Date.now();try{localStorage.setItem('kamraor.lastSync',lastSync)}catch(e){}setSync('synced')}
-  catch(e){console.warn('sync',e);setSync(navigator.onLine===false?'offline':'syncerr')}
+async function doSync(){if(!syncOn()||auth.expired)return;if(syncing){syncAgain=true;return}syncing=true;setSync('sync');
+  try{const r=await rpc('kamraor_load',{p_token:auth.token});if(r&&mergeIn(r)){saveLocal();render()}
+    await rpc('kamraor_save',{p_token:auth.token,p_data:payload()});
+    lastSync=Date.now();try{localStorage.setItem('kamraor.lastSync',lastSync)}catch(e){}setSync('synced')}
+  catch(e){console.warn('sync',e);if(/invalid session/.test(e.message)){auth.expired=true;saveAuth();setSync('relogin')}else setSync(navigator.onLine===false||/network/.test(e.message)?'offline':'syncerr')}
   finally{syncing=false;if(syncAgain){syncAgain=false;scheduleSync()}}}
-function setKey(k){syncKey=k;try{k?localStorage.setItem('kamraor.sync',k):localStorage.removeItem('kamraor.sync')}catch(e){}}
+/* --- Belépés képernyő --- */
+let authMode='login';
+function showAuth(mode,msg){authMode=mode||authMode;const el=$('#authBox');el.hidden=false;document.body.style.overflow='hidden';
+  const L={login:['Belépés','Belépek'],signup:['Regisztráció','Fiók létrehozása']}[authMode];
+  el.innerHTML=`<div class="authin"><div class="authlogo"><svg width="56" height="56" viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="4" width="18" height="5" rx="2" fill="#ff7a1a"/><path d="M8 10h16v15a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4z" fill="#fff"/><path d="M11 18h10M11 22h7" stroke="#4a2545" stroke-width="2.2" stroke-linecap="round"/></svg><h1>Kamraőr</h1><p>Kamra- és készletkezelő</p></div>
+   <form class="card form" id="authForm" novalidate>
+   <div class="seg"><button type="button" data-am="login" class="${authMode==='login'?'on':''}">Belépés</button><button type="button" data-am="signup" class="${authMode==='signup'?'on':''}">Regisztráció</button></div>
+   <label>Felhasználónév<input id="aUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required value="${h(auth&&auth.user||'')}"></label>
+   <label>Jelszó<input id="aPass" type="password" autocomplete="${authMode==='login'?'current-password':'new-password'}" required></label>
+   ${authMode==='signup'?`<label>Jelszó még egyszer<input id="aPass2" type="password" autocomplete="new-password" required></label><p class="hint" style="margin:-4px 0 0">Felhasználónév: kisbetű, szám, pont vagy kötőjel, ékezet nélkül (pl. kamra.anna). Jelszó: legalább 6 karakter. Jegyezd meg jól, mert e-mail nélkül nem lehet visszaállítani. Ha többen kezelitek a kamrát, mindenki ezzel a fiókkal lépjen be.</p>`:''}
+   <div id="aMsg2" class="hint" role="alert">${msg||''}</div>
+   <button class="btn pri" id="aGo">${L[1]}</button></form>
+   <button type="button" class="btn ghost mt" style="width:100%" id="aGuest">Folytatás belépés nélkül (csak ezen az eszközön)</button></div>`;
+  el.querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>showAuth(b.dataset.am));
+  $('#aGuest').onclick=()=>{try{localStorage.setItem('kamraor.guest','1')}catch(e){}hideAuth()};
+  $('#authForm').onsubmit=async e=>{e.preventDefault();const go=$('#aGo'),m=$('#aMsg2');const user=$('#aUser').value.trim().toLowerCase(),pass=$('#aPass').value;
+    if(!/^[a-z0-9._-]{3,40}$/.test(user)){m.textContent=huErr('invalid username');return}
+    if(pass.length<6){m.textContent=huErr('short password');return}
+    if(authMode==='signup'&&pass!==$('#aPass2').value){m.textContent='A két jelszó nem egyezik.';return}
+    go.disabled=true;const old=go.textContent;go.textContent='Pillanat…';m.textContent='';
+    try{const t=await rpc(authMode==='login'?'kamraor_login':'kamraor_register',{p_user:user,p_pass:pass});auth={user,token:t};saveAuth();afterLogin(authMode==='signup')}
+    catch(err){m.textContent=huErr(err.message);go.disabled=false;go.textContent=old}};
+  setTimeout(()=>$('#aUser')?.focus(),50)}
+function hideAuth(){const el=$('#authBox');el.hidden=true;el.innerHTML='';document.body.style.overflow=''}
+function afterLogin(isNew){try{localStorage.removeItem('kamraor.guest')}catch(e){}hideAuth();render();doSync().then(()=>toast((isNew?'Fiók létrehozva: ':'Belépve: ')+auth.user))}
+function logout(){const tok=auth&&auth.token;const fin=()=>{if(tok)rpc('kamraor_logout',{p_token:tok}).catch(()=>{});auth=null;saveAuth();for(const c of COLS)S[c]={};S.dead={};S.settings=defSettings();try{localStorage.removeItem(LS);localStorage.removeItem('kamraor.lastSync')}catch(e){}render();setSync('local');showAuth('login','Kijelentkeztél. Az adataid a fiókodban megmaradtak.')};
+  if(navigator.onLine===false||auth.expired){fin();return}doSync().finally(fin)}
 
 /* ================= Tartomány ================= */
 const T=id=>S.types[id];
@@ -313,17 +345,16 @@ function renderHome(){
   if(!db&&!syncOn()&&bs.length){const lb=S.settings.lastBackup;const ago=lb?Math.floor((Date.now()-lb)/864e5):null;if(ago===null||ago>=7)html+=`<div class="welcome" style="background:var(--yelbg)"><b>${ago===null?'Még nem készült biztonsági mentés.':`Az utolsó mentés ${ago} napja készült.`}</b> Az adatok csak ezen a telefonon vannak, ezért mentsd el őket rendszeresen.<div class="btns mt"><button class="btn pri" data-act="export">Mentés most</button></div></div>`}
   html+=`<h3>Sürgősen felhasználandó <small>${reds.length}</small></h3>`+(reds.length?`<div class="list">${reds.slice(0,30).map(b=>batchRow(b)).join('')}</div>`:`<div class="empty">Nincs ${s.red} napon belül lejáró tétel.</div>`);
   html+=`<h3>Hamarosan lejár <small>${yels.length}</small></h3>`+(yels.length?`<div class="list">${yels.slice(0,30).map(b=>batchRow(b)).join('')}</div>`:`<div class="empty">Nincs ${s.yellow} napon belül lejáró tétel.</div>`);
-  if(reds.length+yels.length)html+=`<div class="card mt"><b>Mit főzzek a lejáró termékekből?</b><p class="hint" style="margin:4px 0 10px">Receptötletet kérhetsz Claude-tól a ${reds.length+yels.length} hamarosan lejáró tétel és a kamra többi készlete alapján.</p><div class="btns"><a class="btn acc grow" href="https://claude.ai/new?q=${encodeURIComponent(recipePrompt(reds,yels))}" target="_blank" rel="noopener" style="text-decoration:none">Receptötletek Claude-tól</a><button class="btn grow" data-act="copyRecipe">Kérdés másolása</button></div></div>`;
+  if(reds.length+yels.length)html+=`<div class="card mt"><b>Mit főzzek a lejáró termékekből?</b><p class="hint" style="margin:4px 0 10px">Receptek keresése a Google-ön a hamarosan lejáró termékekkel.</p><div class="btns">${recipeLinks(reds,yels)}</div></div>`;
   html+=`<h3>Fogyóban és elfogyott állandó termékek <small>${low.length}</small></h3>`+(low.length?`<div class="list">${low.map(typeRow).join('')}</div>`:`<div class="empty">Minden állandó termékből van elég.</div>`);
   if(shopN+needN)html+=`<div class="btns mt"><button class="btn pri" data-act="tab" data-t="bevasarlas">Beszerzési lista megnyitása (${shopN+needN})</button></div>`;
   el.innerHTML=html;
 }
 
-function recipePrompt(reds,yels){
-  const seen=new Set();const line=b=>{const t=T(b.typeId);if(!t||seen.has(t.id))return null;seen.add(t.id);return`- ${t.name}: ${num(total(t.id))} ${t.unit}, ${expLabel(b.exp)}`};
-  const urgent=[...reds,...yels].map(line).filter(Boolean).slice(0,25);
-  const other=typesArr().filter(t=>!seen.has(t.id)&&total(t.id)>0).slice(0,60).map(t=>`${t.name} (${num(total(t.id))} ${t.unit})`);
-  return`Javasolj 3-5 egyszerű, magyaros receptet, amelyek minél többet felhasználnak ezekből a hamarosan lejáró alapanyagokból (a sürgősebbek elöl):\n${urgent.join('\n')}\n\nA kamrában ezek is elérhetők:\n${other.join(', ')||'–'}\n\nMinden receptnél írd le a hozzávalókat 4 főre és 15 főre is, jelöld, melyik lejáró terméket használja fel és mennyit, és ha valami hiányzik, azt külön sorold fel bevásárláshoz.`}
+function recipeLinks(reds,yels){const seen=new Set(),names=[];for(const b of[...reds,...yels]){const t=T(b.typeId);if(t&&!seen.has(t.id)){seen.add(t.id);names.push(t.name)}}
+  const g=q=>'https://www.google.com/search?hl=hu&q='+encodeURIComponent(q);
+  const all=names.length>1?`<a class="btn acc" style="text-decoration:none;flex-basis:100%" href="${g('recept '+names.slice(0,3).join(' '))}" target="_blank" rel="noopener">Recept ezekből: ${h(names.slice(0,3).join(', '))}</a>`:'';
+  return all+names.slice(0,8).map(n=>`<a class="btn sm" style="text-decoration:none" href="${g(n+' recept')}" target="_blank" rel="noopener">${h(n)} recept</a>`).join('')}
 function fillSelects(){
   const fc=$('#fCat'),fl=$('#fLoc');const cv=fc.value,lv=fl.value;
   fc.innerHTML=`<option value="">Minden kategória</option>`+S.settings.cats.map(c=>`<optgroup label="${h(c.n)}"><option value="c:${h(c.n)}">${h(c.n)} (mind)</option>${c.s.map(x=>`<option value="s:${h(c.n)}|${h(x)}">${h(x)}</option>`).join('')}</optgroup>`).join('');
@@ -386,15 +417,9 @@ function renderMore(){
     <div class="btns end mt"><button class="btn pri" data-act="saveSettings">Beállítások mentése</button></div>`;return}
   if(moreView==='sync'){
     const back=`<div class="btns" style="margin-top:14px"><button class="btn" data-act="more" data-v="menu">‹ Vissza</button></div>`;
-    if(syncOn()){el.innerHTML=back+`<h3>Szinkronizálás bekapcsolva</h3><div class="card"><p style="margin-top:0">Ezzel a kóddal bármely másik telefonon vagy gépen folytathatod: nyisd meg ott a Kamraőrt, menj a Továbbiak → Szinkronizálás menübe, és add meg a kódot.</p>
-      <div style="font:700 22px/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;background:var(--card);border-radius:12px;padding:12px;text-align:center;overflow-wrap:anywhere">${h(fmtKey(syncKey))}</div>
-      <div class="btns mt"><button class="btn pri grow" data-act="copyKey">Kód másolása</button><button class="btn grow" data-act="syncNow">Szinkronizálás most</button></div>
-      <p class="hint">${lastSync?'Utolsó sikeres szinkron: '+fmtTs(lastSync):'Még nem történt szinkron.'} Internet nélkül is dolgozhatsz, a változások a következő kapcsolódáskor szinkronizálódnak.</p>
-      <p class="hint"><b>Vigyázz a kódra:</b> aki ismeri, látja és módosíthatja a kamrát. Tedd el biztonságos helyre (pl. jelszókezelőbe), mert ha minden eszközt elveszítesz, ezzel kapod vissza az adatokat.</p></div>
-      <h3>Leválasztás</h3><div class="card"><p style="margin-top:0">Erről az eszközről leveszi a szinkront. Az adatok itt és a felhőben is megmaradnak.</p><button class="btn dan" data-act="unlink">Szinkron kikapcsolása ezen az eszközön</button></div>`;return}
-    el.innerHTML=back+`<h3>Szinkronizálás több eszköz között</h3><div class="card"><p style="margin-top:0">Bekapcsolás után az adatok a felhőbe is mentődnek, így nem vesznek el, ha a telefon elvész, és másik eszközön is folytathatod. Regisztráció nem kell: egy titkos szinkronkód köti össze az eszközeidet.</p>
-      <button class="btn pri" style="width:100%" data-act="syncNew">Szinkron bekapcsolása (új kód)</button></div>
-      <h3>Már van szinkronkódom</h3><div class="card form"><label>Szinkronkód másik eszközről<input id="keyIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"></label><button class="btn pri" data-act="syncJoin">Csatlakozás</button><p class="hint" style="margin:0">Az ezen az eszközön lévő adatok összefésülődnek a felhőben lévőkkel, semmi nem vész el.</p></div>`;return}
+    el.innerHTML=back+(auth?`<h3>Fiók</h3><div class="card"><p style="margin-top:0">Belépve: <b>${h(auth.user)}</b></p><p class="hint">${auth.expired?'A belépés lejárt, lépj be újra a szinkronhoz.':lastSync?'Utolsó szinkron: '+fmtTs(lastSync)+'.':'Még nem volt szinkron.'} Bármely eszközön ezzel a fiókkal belépve ugyanaz a kamra látszik. Internet nélkül is dolgozhatsz, a változások a következő kapcsolódáskor mennek át.</p>
+      <div class="btns">${auth.expired?`<button class="btn pri grow" data-act="relogin">Újra belépés</button>`:`<button class="btn pri grow" data-act="syncNow">Szinkronizálás most</button>`}<button class="btn grow" data-act="logout">Kijelentkezés</button></div></div>`
+      :`<h3>Fiók</h3><div class="card"><p style="margin-top:0">Lépj be vagy regisztrálj, hogy az adatok a felhőbe is mentődjenek, és minden eszközön ugyanazt lásd. Az ezen az eszközön eddig felvitt adatok belépéskor a fiókba kerülnek.</p><button class="btn pri" style="width:100%" data-act="relogin">Belépés / regisztráció</button></div>`);return}
   if(moreView==='backup'){
     el.innerHTML=`<div class="btns" style="margin-top:14px"><button class="btn" data-act="more" data-v="menu">‹ Vissza</button></div>
     <h3>Biztonsági mentés</h3><div class="card"><p style="margin-top:0">A teljes adatbázis (terméktípusok, tételek, beszerzési lista, napló, beállítások) egyetlen JSON fájlba kerül.</p><div class="btns"><button class="btn pri" data-act="export">Mentés letöltése</button><button class="btn" data-act="copyBackup">Mentés másolása vágólapra</button></div><div id="bkOut"></div></div>
@@ -404,7 +429,7 @@ function renderMore(){
   el.innerHTML=`<h3 style="margin-top:18px">Továbbiak</h3><div class="list">
    <div class="row tap" data-act="more" data-v="log"><div class="main"><div class="nm">Készletnapló</div><div class="sub">Minden be- és kivételezés időrendben</div></div><span>›</span></div>
    <div class="row tap" data-act="more" data-v="settings"><div class="main"><div class="nm">Beállítások</div><div class="sub">Lejárati határok (most ${s.red} / ${s.yellow} nap), tárolási helyek, kategóriák</div></div><span>›</span></div>
-   ${syncAvail()?`<div class="row tap" data-act="more" data-v="sync"><div class="main"><div class="nm">Szinkronizálás több eszköz között</div><div class="sub">${syncOn()?'Bekapcsolva'+(lastSync?' · utoljára '+fmtTs(lastSync):''):'Kikapcsolva – az adatok csak ezen az eszközön vannak'}</div></div><span>›</span></div>`:''}
+   ${syncAvail()?`<div class="row tap" data-act="more" data-v="sync"><div class="main"><div class="nm">Fiók és szinkron</div><div class="sub">${auth?h(auth.user)+(lastSync?' · szinkron: '+fmtTs(lastSync):''):'Nincs belépve – az adatok csak ezen az eszközön vannak'}</div></div><span>›</span></div>`:''}
    <div class="row tap" data-act="more" data-v="backup"><div class="main"><div class="nm">Mentés és visszaállítás</div><div class="sub">JSON biztonsági mentés · ${s.lastBackup?'utolsó: '+fmtTs(s.lastBackup):'még nem készült'}</div></div><span>›</span></div>
    <div class="row tap" data-act="starter"><div class="main"><div class="nm">Alap állandó készlet betöltése</div><div class="sub">Gyakori alapanyagok terméktípusként, minimummal (a meglévőket nem duplikálja)</div></div><span>›</span></div>
   </div>
@@ -675,13 +700,9 @@ document.addEventListener('click',e=>{
     const cats=$('#sCats').value.split('\n').map(l=>{const i=l.indexOf(':');const n=(i<0?l:l.slice(0,i)).trim();const sub=(i<0?'':l.slice(i+1)).split(',').map(x=>x.trim()).filter(Boolean);return n?{n,s:sub.length?sub:['Egyéb']}:null}).filter(Boolean);
     if(cats.length)s.cats=cats;saveSettings();render();toast('Beállítások mentve');break}
   case'export':doExport();break;
-  case'copyRecipe':{const bs=Object.values(S.batches);const rd=bs.filter(b=>expClass(b.exp)==='r').sort((a,b)=>a.exp<b.exp?-1:1),yl=bs.filter(b=>expClass(b.exp)==='y').sort((a,b)=>a.exp<b.exp?-1:1);navigator.clipboard?.writeText(recipePrompt(rd,yl)).then(()=>toast('Kérdés a vágólapon – illeszd be Claude-ba vagy más AI-ba'),()=>toast('A másolás nem sikerült'));break}
-  case'syncNew':setKey(newKey());renderMore();doSync().then(()=>toast('Szinkron bekapcsolva'));break;
-  case'syncJoin':{const k=cleanKey($('#keyIn').value);if(k.length<24){toast('A kód 24 karakter (a kötőjelek nélkül)');break}
-    el.disabled=true;el.textContent='Csatlakozás…';rpc('kamraor_get',{p_key:k}).then(r=>{if(!r){el.disabled=false;el.textContent='Csatlakozás';toast('Ehhez a kódhoz nem található adat. Ellenőrizd a kódot.');return}setKey(k);mergeIn(r);saveLocal();render();doSync();toast('Csatlakozva – az adatok betöltve')}).catch(()=>{el.disabled=false;el.textContent='Csatlakozás';toast('Nem sikerült kapcsolódni. Van internet?')});break}
-  case'copyKey':navigator.clipboard?.writeText(fmtKey(syncKey)).then(()=>toast('Kód a vágólapon'),()=>toast('A másolás nem sikerült'));break;
   case'syncNow':doSync();break;
-  case'unlink':ask('Kikapcsolod a szinkront ezen az eszközön? Az adatok itt és a felhőben is megmaradnak, később a kóddal újra csatlakozhatsz.','Kikapcsolás',()=>{setKey('');setSync('local');render()},false);break;
+  case'relogin':showAuth('login');break;
+  case'logout':ask('Kijelentkezel? Az adatok a fiókodban megmaradnak, erről az eszközről viszont törlődnek, amíg újra be nem lépsz.','Kijelentkezés',logout,false);break;
   case'copyBackup':navigator.clipboard?.writeText(backupJSON()).then(()=>{markBackup();toast('Mentés a vágólapon – illeszd be egy fájlba vagy jegyzetbe')},()=>toast('A másolás nem sikerült'));break;
   case'pickRestore':$('#restoreIn').click();break;
   case'restoreTxt':applyBackup($('#rsTxt').value);break;
@@ -714,7 +735,7 @@ window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(['fo
 
 /* ================= Indulás ================= */
 loadLocal();render();
-if(syncOn()){doSync()}
+Promise.resolve().then(()=>{if(syncAvail()&&!auth){let guest=false;try{guest=!!localStorage.getItem('kamraor.guest')}catch(e){}if(!guest)showAuth('login')}else if(syncOn()){if(auth.expired)setSync('relogin');else doSync()}});
 window.addEventListener('online',()=>doSync());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')doSync()});
 setInterval(()=>{if(document.visibilityState==='visible')doSync()},120000);
