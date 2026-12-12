@@ -200,11 +200,11 @@ const defCats=()=>[
 const defSettings=()=>({red:7,yellow:30,locs:['Polc 1','Polc 2','Polc 3','Rekesz','Hűtő','Fagyasztó'],cats:defCats()});
 
 const COLS=['types','batches','shop','log'];
-const S={types:{},batches:{},shop:{},log:{},settings:defSettings()};
+const S={types:{},batches:{},shop:{},log:{},settings:defSettings(),dead:{}};
 const LS='kamraor.v1';
 let db=null,saveT;
 
-function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(!d)return;for(const k of COLS)S[k]=d[k]||{};if(d.settings)S.settings=Object.assign(defSettings(),d.settings)}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(!d)return;for(const k of COLS)S[k]=d[k]||{};S.dead=d.dead||{};if(d.settings)S.settings=Object.assign(defSettings(),d.settings)}catch(e){}}
 function saveLocal(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}},120)}
 const chains={};
 function remote(op,path,data){
@@ -212,10 +212,37 @@ function remote(op,path,data){
   const body=data?JSON.parse(JSON.stringify(data)):null;
   chains[path]=(chains[path]||Promise.resolve()).then(()=>op==='set'?db.doc(path).set(body):db.doc(path).delete()).catch(e=>{console.warn('db',e);setSync('err')});
 }
-function put(col,o){S[col][o.id]=o;saveLocal();remote('set',col+'/'+o.id,o)}
-function del(col,id){delete S[col][id];saveLocal();remote('del',col+'/'+id)}
-function saveSettings(){saveLocal();remote('set','meta/settings',S.settings)}
-function setSync(m){const el=$('#sync');el.textContent={local:'Helyi tárolás',sync:'Szinkronizálás…',ok:'Mentve a fiókodba',err:'Szinkron hiba – helyben mentve'}[m]||m}
+function put(col,o){o.u=Date.now();S[col][o.id]=o;saveLocal();remote('set',col+'/'+o.id,o);scheduleSync()}
+function del(col,id){delete S[col][id];S.dead[col+'/'+id]=Date.now();saveLocal();remote('del',col+'/'+id);scheduleSync()}
+function saveSettings(){S.settings.u=Date.now();saveLocal();remote('set','meta/settings',S.settings);scheduleSync()}
+function setSync(m){const el=$('#sync');el.textContent={local:'Helyi tárolás',sync:'Szinkronizálás…',ok:'Mentve a fiókodba',err:'Szinkron hiba – helyben mentve',synced:'Szinkronizálva',offline:'Offline – később szinkronizál',syncerr:'Szinkron hiba – helyben mentve'}[m]||m;if(typeof moreView!=='undefined'&&moreView==='sync'&&tab==='tobb')renderMore()}
+
+/* ================= Felhő-szinkron (szinkronkód) ================= */
+const SB_URL='https://cyiwqwyixyfnlkhimuhp.supabase.co',SB_KEY='sb_publishable_lAfpwwztSmy51CF7sWIq3Q_LDajsHpD';
+let syncKey='',syncing=false,syncAgain=false,syncT=null,lastSync=0;
+try{syncKey=localStorage.getItem('kamraor.sync')||'';lastSync=+localStorage.getItem('kamraor.lastSync')||0}catch(e){}
+const syncAvail=()=>!!(SB_URL&&SB_KEY&&!db&&window.self===window.top);
+const syncOn=()=>syncAvail()&&!!syncKey;
+const fmtKey=k=>k.replace(/(.{4})(?=.)/g,'$1-');
+const cleanKey=k=>String(k||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function newKey(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const b=new Uint8Array(24);crypto.getRandomValues(b);return[...b].map(x=>A[x%32]).join('')}
+async function rpc(fn,args){const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});if(!r.ok)throw new Error(r.status+' '+(await r.text()));const t=await r.text();return t?JSON.parse(t):null}
+function scheduleSync(){if(!syncOn())return;clearTimeout(syncT);syncT=setTimeout(doSync,2500)}
+function mergeIn(r){if(!r||typeof r!=='object')return false;let ch=false;
+  const dead=Object.assign({},S.dead);for(const[k,t]of Object.entries(r.dead||{}))if(!(dead[k]>=t))dead[k]=t;
+  for(const c of COLS){const L=S[c],Rm=r[c]||{};
+    for(const[id,o]of Object.entries(Rm)){const l=L[id];if(!l||(o.u||0)>(l.u||0)){L[id]=o;ch=true}}
+    for(const id of Object.keys(L)){const t=dead[c+'/'+id];if(t&&t>=(L[id].u||0)){delete L[id];ch=true}}}
+  S.dead=dead;
+  if(r.settings&&(r.settings.u||0)>(S.settings.u||0)){const lb=S.settings.lastBackup;S.settings=Object.assign(defSettings(),r.settings,{lastBackup:lb});ch=true}
+  return ch}
+function payload(){const cut=Date.now()-90*864e5;const dead={};for(const[k,t]of Object.entries(S.dead))if(t>cut)dead[k]=t;S.dead=dead;return{app:'kamraor',v:2,types:S.types,batches:S.batches,shop:S.shop,log:S.log,settings:S.settings,dead}}
+async function doSync(){if(!syncOn())return;if(syncing){syncAgain=true;return}syncing=true;setSync('sync');
+  try{const r=await rpc('kamraor_get',{p_key:syncKey});if(mergeIn(r)){saveLocal();render()}
+    await rpc('kamraor_put',{p_key:syncKey,p_data:payload()});lastSync=Date.now();try{localStorage.setItem('kamraor.lastSync',lastSync)}catch(e){}setSync('synced')}
+  catch(e){console.warn('sync',e);setSync(navigator.onLine===false?'offline':'syncerr')}
+  finally{syncing=false;if(syncAgain){syncAgain=false;scheduleSync()}}}
+function setKey(k){syncKey=k;try{k?localStorage.setItem('kamraor.sync',k):localStorage.removeItem('kamraor.sync')}catch(e){}}
 
 /* ================= Tartomány ================= */
 const T=id=>S.types[id];
@@ -283,7 +310,7 @@ function renderHome(){
    <button class="tile" data-act="tab" data-t="bevasarlas"><b>${shopN+needN}</b><span>beszerzésre vár</span></button>
   </div></div>`;
   if(!types.length){html+=`<div class="welcome"><h3>Kezdjük el!</h3><p>Vegyél fel termékeket vonalkóddal vagy kézzel. Ha egy otthoni vagy közösségi raktárat indítasz, érdemes először betölteni az alap állandó készletet: ez csak a terméktípusokat és a minimum mennyiségeket hozza létre, mennyiséget nem.</p><div class="btns"><button class="btn pri" data-act="add">Első termék felvétele</button><button class="btn" data-act="starter">Alap állandó készlet betöltése</button></div></div>`}
-  if(!db&&bs.length){const lb=S.settings.lastBackup;const ago=lb?Math.floor((Date.now()-lb)/864e5):null;if(ago===null||ago>=7)html+=`<div class="welcome" style="background:var(--yelbg)"><b>${ago===null?'Még nem készült biztonsági mentés.':`Az utolsó mentés ${ago} napja készült.`}</b> Az adatok csak ezen a telefonon vannak, ezért mentsd el őket rendszeresen.<div class="btns mt"><button class="btn pri" data-act="export">Mentés most</button></div></div>`}
+  if(!db&&!syncOn()&&bs.length){const lb=S.settings.lastBackup;const ago=lb?Math.floor((Date.now()-lb)/864e5):null;if(ago===null||ago>=7)html+=`<div class="welcome" style="background:var(--yelbg)"><b>${ago===null?'Még nem készült biztonsági mentés.':`Az utolsó mentés ${ago} napja készült.`}</b> Az adatok csak ezen a telefonon vannak, ezért mentsd el őket rendszeresen.<div class="btns mt"><button class="btn pri" data-act="export">Mentés most</button></div></div>`}
   html+=`<h3>Sürgősen felhasználandó <small>${reds.length}</small></h3>`+(reds.length?`<div class="list">${reds.slice(0,30).map(b=>batchRow(b)).join('')}</div>`:`<div class="empty">Nincs ${s.red} napon belül lejáró tétel.</div>`);
   html+=`<h3>Hamarosan lejár <small>${yels.length}</small></h3>`+(yels.length?`<div class="list">${yels.slice(0,30).map(b=>batchRow(b)).join('')}</div>`:`<div class="empty">Nincs ${s.yellow} napon belül lejáró tétel.</div>`);
   html+=`<h3>Fogyóban és elfogyott állandó termékek <small>${low.length}</small></h3>`+(low.length?`<div class="list">${low.map(typeRow).join('')}</div>`:`<div class="empty">Minden állandó termékből van elég.</div>`);
@@ -351,6 +378,17 @@ function renderMore(){
     <h3>Tárolási helyek</h3><div class="card form"><label>Soronként egy hely<textarea id="sLocs">${h(s.locs.join('\n'))}</textarea></label></div>
     <h3>Kategóriák és alkategóriák</h3><div class="card form"><label>Soronként egy kategória: „Kategória: alkategória, alkategória”<textarea id="sCats" style="min-height:220px">${h(s.cats.map(c=>c.n+': '+c.s.join(', ')).join('\n'))}</textarea></label><p class="hint">Ha átnevezel egy kategóriát, a már felvett terméktípusok a régi néven maradnak, amíg át nem állítod őket.</p></div>
     <div class="btns end mt"><button class="btn pri" data-act="saveSettings">Beállítások mentése</button></div>`;return}
+  if(moreView==='sync'){
+    const back=`<div class="btns" style="margin-top:14px"><button class="btn" data-act="more" data-v="menu">‹ Vissza</button></div>`;
+    if(syncOn()){el.innerHTML=back+`<h3>Szinkronizálás bekapcsolva</h3><div class="card"><p style="margin-top:0">Ezzel a kóddal bármely másik telefonon vagy gépen folytathatod: nyisd meg ott a Kamraőrt, menj a Továbbiak → Szinkronizálás menübe, és add meg a kódot.</p>
+      <div style="font:700 22px/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;background:var(--card);border-radius:12px;padding:12px;text-align:center;overflow-wrap:anywhere">${h(fmtKey(syncKey))}</div>
+      <div class="btns mt"><button class="btn pri grow" data-act="copyKey">Kód másolása</button><button class="btn grow" data-act="syncNow">Szinkronizálás most</button></div>
+      <p class="hint">${lastSync?'Utolsó sikeres szinkron: '+fmtTs(lastSync):'Még nem történt szinkron.'} Internet nélkül is dolgozhatsz, a változások a következő kapcsolódáskor szinkronizálódnak.</p>
+      <p class="hint"><b>Vigyázz a kódra:</b> aki ismeri, látja és módosíthatja a kamrát. Tedd el biztonságos helyre (pl. jelszókezelőbe), mert ha minden eszközt elveszítesz, ezzel kapod vissza az adatokat.</p></div>
+      <h3>Leválasztás</h3><div class="card"><p style="margin-top:0">Erről az eszközről leveszi a szinkront. Az adatok itt és a felhőben is megmaradnak.</p><button class="btn dan" data-act="unlink">Szinkron kikapcsolása ezen az eszközön</button></div>`;return}
+    el.innerHTML=back+`<h3>Szinkronizálás több eszköz között</h3><div class="card"><p style="margin-top:0">Bekapcsolás után az adatok a felhőbe is mentődnek, így nem vesznek el, ha a telefon elvész, és másik eszközön is folytathatod. Regisztráció nem kell: egy titkos szinkronkód köti össze az eszközeidet.</p>
+      <button class="btn pri" style="width:100%" data-act="syncNew">Szinkron bekapcsolása (új kód)</button></div>
+      <h3>Már van szinkronkódom</h3><div class="card form"><label>Szinkronkód másik eszközről<input id="keyIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"></label><button class="btn pri" data-act="syncJoin">Csatlakozás</button><p class="hint" style="margin:0">Az ezen az eszközön lévő adatok összefésülődnek a felhőben lévőkkel, semmi nem vész el.</p></div>`;return}
   if(moreView==='backup'){
     el.innerHTML=`<div class="btns" style="margin-top:14px"><button class="btn" data-act="more" data-v="menu">‹ Vissza</button></div>
     <h3>Biztonsági mentés</h3><div class="card"><p style="margin-top:0">A teljes adatbázis (terméktípusok, tételek, beszerzési lista, napló, beállítások) egyetlen JSON fájlba kerül.</p><div class="btns"><button class="btn pri" data-act="export">Mentés letöltése</button><button class="btn" data-act="copyBackup">Mentés másolása vágólapra</button></div><div id="bkOut"></div></div>
@@ -360,11 +398,12 @@ function renderMore(){
   el.innerHTML=`<h3 style="margin-top:18px">Továbbiak</h3><div class="list">
    <div class="row tap" data-act="more" data-v="log"><div class="main"><div class="nm">Készletnapló</div><div class="sub">Minden be- és kivételezés időrendben</div></div><span>›</span></div>
    <div class="row tap" data-act="more" data-v="settings"><div class="main"><div class="nm">Beállítások</div><div class="sub">Lejárati határok (most ${s.red} / ${s.yellow} nap), tárolási helyek, kategóriák</div></div><span>›</span></div>
+   ${syncAvail()?`<div class="row tap" data-act="more" data-v="sync"><div class="main"><div class="nm">Szinkronizálás több eszköz között</div><div class="sub">${syncOn()?'Bekapcsolva'+(lastSync?' · utoljára '+fmtTs(lastSync):''):'Kikapcsolva – az adatok csak ezen az eszközön vannak'}</div></div><span>›</span></div>`:''}
    <div class="row tap" data-act="more" data-v="backup"><div class="main"><div class="nm">Mentés és visszaállítás</div><div class="sub">JSON biztonsági mentés · ${s.lastBackup?'utolsó: '+fmtTs(s.lastBackup):'még nem készült'}</div></div><span>›</span></div>
    <div class="row tap" data-act="starter"><div class="main"><div class="nm">Alap állandó készlet betöltése</div><div class="sub">Gyakori alapanyagok terméktípusként, minimummal (a meglévőket nem duplikálja)</div></div><span>›</span></div>
   </div>
   <h3>Kategóriánkénti összesítés</h3><div class="list">${S.settings.cats.map(c=>{const ts=typesArr().filter(t=>t.cat===c.n);const act=ts.filter(t=>total(t.id)>0).length;const nb=Object.values(S.batches).filter(b=>T(b.typeId)?.cat===c.n).length;return`<div class="row tap" data-act="catFilter" data-c="${h(c.n)}"><div class="main"><div class="nm">${h(c.n)}</div><div class="sub">${ts.length} típus, ebből ${act} készleten · ${nb} tétel</div></div><span>›</span></div>`}).join('')}</div>
-  <p class="hint mt">${nT} terméktípus, ${nB} tétel. ${db?'Az adatok a Claude-fiókodhoz kötve, eszközök között szinkronizálva tárolódnak, és ezen a készüléken is.':'Az adatok ezen a készüléken, a böngészőben tárolódnak. Készíts rendszeresen biztonsági mentést.'}</p>`;
+  <p class="hint mt">${nT} terméktípus, ${nB} tétel. ${db?'Az adatok a Claude-fiókodhoz kötve, eszközök között szinkronizálva tárolódnak, és ezen a készüléken is.':syncOn()?'Az adatok ezen a készüléken és a felhőben is megvannak, a szinkronkóddal bármely eszközön elérhetők.':'Az adatok ezen a készüléken, a böngészőben tárolódnak. Kapcsold be a szinkront, vagy készíts rendszeresen biztonsági mentést.'}</p>`;
 }
 const KIND={be:'Bevételezés',ki:'Felhasználás',kivet:'Tétel kivéve',selejt:'Selejtezés',korr:'Korrekció'};
 function logRow(e){return`<div class="logrow"><time>${fmtTs(e.t)}</time><div><b>${h(e.name)}</b> <span class="sub" style="color:var(--mut)">${h(KIND[e.kind]||e.kind)}${e.note?' · '+h(e.note):''}</span></div><span class="${e.delta>0?'pos':'neg'}">${e.delta>0?'+':''}${num(e.delta)} ${h(T(e.typeId)?.unit||'')}</span></div>`}
@@ -630,6 +669,12 @@ document.addEventListener('click',e=>{
     const cats=$('#sCats').value.split('\n').map(l=>{const i=l.indexOf(':');const n=(i<0?l:l.slice(0,i)).trim();const sub=(i<0?'':l.slice(i+1)).split(',').map(x=>x.trim()).filter(Boolean);return n?{n,s:sub.length?sub:['Egyéb']}:null}).filter(Boolean);
     if(cats.length)s.cats=cats;saveSettings();render();toast('Beállítások mentve');break}
   case'export':doExport();break;
+  case'syncNew':setKey(newKey());renderMore();doSync().then(()=>toast('Szinkron bekapcsolva'));break;
+  case'syncJoin':{const k=cleanKey($('#keyIn').value);if(k.length<24){toast('A kód 24 karakter (a kötőjelek nélkül)');break}
+    el.disabled=true;el.textContent='Csatlakozás…';rpc('kamraor_get',{p_key:k}).then(r=>{if(!r){el.disabled=false;el.textContent='Csatlakozás';toast('Ehhez a kódhoz nem található adat. Ellenőrizd a kódot.');return}setKey(k);mergeIn(r);saveLocal();render();doSync();toast('Csatlakozva – az adatok betöltve')}).catch(()=>{el.disabled=false;el.textContent='Csatlakozás';toast('Nem sikerült kapcsolódni. Van internet?')});break}
+  case'copyKey':navigator.clipboard?.writeText(fmtKey(syncKey)).then(()=>toast('Kód a vágólapon'),()=>toast('A másolás nem sikerült'));break;
+  case'syncNow':doSync();break;
+  case'unlink':ask('Kikapcsolod a szinkront ezen az eszközön? Az adatok itt és a felhőben is megmaradnak, később a kóddal újra csatlakozhatsz.','Kikapcsolás',()=>{setKey('');setSync('local');render()},false);break;
   case'copyBackup':navigator.clipboard?.writeText(backupJSON()).then(()=>{markBackup();toast('Mentés a vágólapon – illeszd be egy fájlba vagy jegyzetbe')},()=>toast('A másolás nem sikerült'));break;
   case'pickRestore':$('#restoreIn').click();break;
   case'restoreTxt':applyBackup($('#rsTxt').value);break;
@@ -662,6 +707,10 @@ window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(['fo
 
 /* ================= Indulás ================= */
 loadLocal();render();
+if(syncOn()){doSync()}
+window.addEventListener('online',()=>doSync());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')doSync()});
+setInterval(()=>{if(document.visibilityState==='visible')doSync()},120000);
 if(window.self===window.top&&location.protocol!=='file:'){if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});try{navigator.storage?.persist?.()}catch(e){}}
 {const t=location.hash.slice(1);if(['keszlet','bevasarlas','tobb'].includes(t))go(t)}
 setInterval(()=>{if(!$('#sheet').classList.contains('on'))render()},60*60*1000);
