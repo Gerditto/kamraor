@@ -313,11 +313,17 @@ function renderHome(){
   if(!db&&!syncOn()&&bs.length){const lb=S.settings.lastBackup;const ago=lb?Math.floor((Date.now()-lb)/864e5):null;if(ago===null||ago>=7)html+=`<div class="welcome" style="background:var(--yelbg)"><b>${ago===null?'Még nem készült biztonsági mentés.':`Az utolsó mentés ${ago} napja készült.`}</b> Az adatok csak ezen a telefonon vannak, ezért mentsd el őket rendszeresen.<div class="btns mt"><button class="btn pri" data-act="export">Mentés most</button></div></div>`}
   html+=`<h3>Sürgősen felhasználandó <small>${reds.length}</small></h3>`+(reds.length?`<div class="list">${reds.slice(0,30).map(b=>batchRow(b)).join('')}</div>`:`<div class="empty">Nincs ${s.red} napon belül lejáró tétel.</div>`);
   html+=`<h3>Hamarosan lejár <small>${yels.length}</small></h3>`+(yels.length?`<div class="list">${yels.slice(0,30).map(b=>batchRow(b)).join('')}</div>`:`<div class="empty">Nincs ${s.yellow} napon belül lejáró tétel.</div>`);
+  if(reds.length+yels.length)html+=`<div class="card mt"><b>Mit főzzek a lejáró termékekből?</b><p class="hint" style="margin:4px 0 10px">Receptötletet kérhetsz Claude-tól a ${reds.length+yels.length} hamarosan lejáró tétel és a kamra többi készlete alapján.</p><div class="btns"><a class="btn acc grow" href="https://claude.ai/new?q=${encodeURIComponent(recipePrompt(reds,yels))}" target="_blank" rel="noopener" style="text-decoration:none">Receptötletek Claude-tól</a><button class="btn grow" data-act="copyRecipe">Kérdés másolása</button></div></div>`;
   html+=`<h3>Fogyóban és elfogyott állandó termékek <small>${low.length}</small></h3>`+(low.length?`<div class="list">${low.map(typeRow).join('')}</div>`:`<div class="empty">Minden állandó termékből van elég.</div>`);
   if(shopN+needN)html+=`<div class="btns mt"><button class="btn pri" data-act="tab" data-t="bevasarlas">Beszerzési lista megnyitása (${shopN+needN})</button></div>`;
   el.innerHTML=html;
 }
 
+function recipePrompt(reds,yels){
+  const seen=new Set();const line=b=>{const t=T(b.typeId);if(!t||seen.has(t.id))return null;seen.add(t.id);return`- ${t.name}: ${num(total(t.id))} ${t.unit}, ${expLabel(b.exp)}`};
+  const urgent=[...reds,...yels].map(line).filter(Boolean).slice(0,25);
+  const other=typesArr().filter(t=>!seen.has(t.id)&&total(t.id)>0).slice(0,60).map(t=>`${t.name} (${num(total(t.id))} ${t.unit})`);
+  return`Javasolj 3-5 egyszerű, magyaros receptet, amelyek minél többet felhasználnak ezekből a hamarosan lejáró alapanyagokból (a sürgősebbek elöl):\n${urgent.join('\n')}\n\nA kamrában ezek is elérhetők:\n${other.join(', ')||'–'}\n\nMinden receptnél írd le a hozzávalókat 4 főre és 15 főre is, jelöld, melyik lejáró terméket használja fel és mennyit, és ha valami hiányzik, azt külön sorold fel bevásárláshoz.`}
 function fillSelects(){
   const fc=$('#fCat'),fl=$('#fLoc');const cv=fc.value,lv=fl.value;
   fc.innerHTML=`<option value="">Minden kategória</option>`+S.settings.cats.map(c=>`<optgroup label="${h(c.n)}"><option value="c:${h(c.n)}">${h(c.n)} (mind)</option>${c.s.map(x=>`<option value="s:${h(c.n)}|${h(x)}">${h(x)}</option>`).join('')}</optgroup>`).join('');
@@ -669,6 +675,7 @@ document.addEventListener('click',e=>{
     const cats=$('#sCats').value.split('\n').map(l=>{const i=l.indexOf(':');const n=(i<0?l:l.slice(0,i)).trim();const sub=(i<0?'':l.slice(i+1)).split(',').map(x=>x.trim()).filter(Boolean);return n?{n,s:sub.length?sub:['Egyéb']}:null}).filter(Boolean);
     if(cats.length)s.cats=cats;saveSettings();render();toast('Beállítások mentve');break}
   case'export':doExport();break;
+  case'copyRecipe':{const bs=Object.values(S.batches);const rd=bs.filter(b=>expClass(b.exp)==='r').sort((a,b)=>a.exp<b.exp?-1:1),yl=bs.filter(b=>expClass(b.exp)==='y').sort((a,b)=>a.exp<b.exp?-1:1);navigator.clipboard?.writeText(recipePrompt(rd,yl)).then(()=>toast('Kérdés a vágólapon – illeszd be Claude-ba vagy más AI-ba'),()=>toast('A másolás nem sikerült'));break}
   case'syncNew':setKey(newKey());renderMore();doSync().then(()=>toast('Szinkron bekapcsolva'));break;
   case'syncJoin':{const k=cleanKey($('#keyIn').value);if(k.length<24){toast('A kód 24 karakter (a kötőjelek nélkül)');break}
     el.disabled=true;el.textContent='Csatlakozás…';rpc('kamraor_get',{p_key:k}).then(r=>{if(!r){el.disabled=false;el.textContent='Csatlakozás';toast('Ehhez a kódhoz nem található adat. Ellenőrizd a kódot.');return}setKey(k);mergeIn(r);saveLocal();render();doSync();toast('Csatlakozva – az adatok betöltve')}).catch(()=>{el.disabled=false;el.textContent='Csatlakozás';toast('Nem sikerült kapcsolódni. Van internet?')});break}
